@@ -1,0 +1,17 @@
+node_modules/
+.next/
+out/
+build/
+dist/
+*.tsbuildinfo
+next-env.d.ts
+
+# Local secrets
+.env
+.env*.local
+!.env.example
+
+# Local runtime data (Postgres cluster, logs, uploads)
+.arena/
+.logs/
+storage/manufacturer/**/uploads/

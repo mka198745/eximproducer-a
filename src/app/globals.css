@@ -1,0 +1,72 @@
+@import "tailwindcss";
+
+@theme inline {
+  --color-exm-navy: #0b1f3a;
+  --color-exm-navy-deep: #071529;
+  --color-exm-navy-hover: #132c4f;
+  --color-exm-blue: #1f5eff;
+  --color-exm-blue-hover: #1749cc;
+  --color-exm-silver: #bfc5ce;
+  --color-exm-green: #00a86b;
+  --color-exm-bg: #f5f7fa;
+  --color-exm-ink: #172033;
+  --color-exm-muted: #526071;
+  --font-sans: var(--font-jakarta), var(--font-inter), system-ui, -apple-system, sans-serif;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  background-color: #f5f7fa;
+  color: #172033;
+  overflow-x: hidden;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Subtle enterprise scrollbars */
+.exm-scroll::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+.exm-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+.exm-scroll::-webkit-scrollbar-thumb {
+  background: rgba(148, 163, 184, 0.35);
+  border-radius: 9999px;
+}
+.exm-scroll::-webkit-scrollbar-thumb:hover {
+  background: rgba(148, 163, 184, 0.6);
+}
+
+.exm-sidebar-scroll::-webkit-scrollbar {
+  width: 5px;
+}
+.exm-sidebar-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+.exm-sidebar-scroll::-webkit-scrollbar-thumb {
+  background: rgba(191, 197, 206, 0.22);
+  border-radius: 9999px;
+}
+
+@media print {
+  .no-print {
+    display: none !important;
+  }
+  .print-only-label {
+    display: block !important;
+    box-shadow: none !important;
+    border: 2px solid #0b1f3a !important;
+    margin: 0 auto !important;
+  }
+  body {
+    background: #ffffff !important;
+  }
+}
