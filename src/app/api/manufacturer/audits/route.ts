@@ -133,6 +133,31 @@ export async function PATCH(req: NextRequest) {
     return NextResponse.json({ error: "Puan 0 ile 5 arasında olmalıdır." }, { status: 400 });
   }
 
+  const [target] = await db
+    .select({ auditId: factoryAuditResponses.auditId })
+    .from(factoryAuditResponses)
+    .where(
+      and(
+        eq(factoryAuditResponses.id, parsed.data.responseId),
+        eq(factoryAuditResponses.organizationId, auth.organizationId)
+      )
+    )
+    .limit(1);
+  if (!target) {
+    return NextResponse.json({ error: "Denetim kriteri bulunamadı." }, { status: 404 });
+  }
+  const [auditState] = await db
+    .select({ status: factoryAudits.status })
+    .from(factoryAudits)
+    .where(and(eq(factoryAudits.id, target.auditId), eq(factoryAudits.organizationId, auth.organizationId)))
+    .limit(1);
+  if (auditState && auditState.status !== "on_beyan") {
+    return NextResponse.json(
+      { error: "İncelemeye gönderilmiş denetim ön beyanı düzenlenemez.", code: "AUDIT_LOCKED" },
+      { status: 409 }
+    );
+  }
+
   const [updated] = await db
     .update(factoryAuditResponses)
     .set({

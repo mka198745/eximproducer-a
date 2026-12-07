@@ -41,7 +41,7 @@ hazırlığı (test, yedekleme, deployment, veri göçü) düşük. Bu turda FAZ
 | Rapor tipi | 15 (Bölüm 31) | **14** (+ bu turda `performans`) |
 | Audit log | Zorunlu | ✅ `audit_logs`, `security_events` yok |
 | Depolama | Özel klasör + metadata | ✅ `stored_files` + `storage/manufacturer/...` |
-| Otomatik test | Bölüm 30/33 | **0 → 26 güvenlik testi (FAZ 1 altyapısı dahil)** |
+| Otomatik test | Bölüm 30/33 | **0 → 31 güvenlik testi (FAZ 1–2 altyapısı dahil)** |
 
 ---
 
@@ -192,7 +192,7 @@ maliyet anomali tespiti, çok dönemli trend analizi, ayrı analitik API'si.
 
 | Kalem | Durum |
 | --- | --- |
-| Güvenlik testleri (Bölüm 30, 10 senaryo) | ✅ `npm run test:security` (26 test) |
+| Güvenlik testleri (Bölüm 30, 10 senaryo) | ✅ `npm run test:security` (31 test) |
 | CSRF koruması | ✅ same-origin guard |
 | Backup / restore | ✅ `scripts/backup.sh` / `restore.sh` + retention |
 | Standalone build | ✅ `NEXT_OUTPUT_STANDALONE=true` (bu turda doğrulandı) |
@@ -241,7 +241,7 @@ maliyet anomali tespiti, çok dönemli trend analizi, ayrı analitik API'si.
 
 **Sprint A (bu tur — tamamlandı, doğrulandı):**
 - CSRF/same-origin koruması, `/api/manufacturer/capacity` ucu, `performans` raporu,
-  yedekleme/geri yükleme, 26 senaryolu güvenlik test paketi, Passenger/standalone dokümanı.
+  yedekleme/geri yükleme, 31 senaryolu güvenlik test paketi, Passenger/standalone dokümanı.
 
 **Sprint B (önerilen, 1 tur):**
 - Eksik normalize tablolar: `product_images`, `product_certifications`, `certificate_expiry_events`,
@@ -284,3 +284,23 @@ maliyet anomali tespiti, çok dönemli trend analizi, ayrı analitik API'si.
 | Arayüz | `panel/ayarlar?tab=guvenlik` | politika formu, aktif oturumlar, güvenlik olay tablosu, davet oluşturma |
 
 **Testler:** `npm run test:security` → **26/26 geçti** (kilitlenme, davet tek kullanımlığı, zayıf parola reddi, ayar aralığı, oturum iptali, custom izin doğrulaması dahil).
+
+---
+
+## FAZ 2 Altyapı — Firma / Onboarding / Belge / Sertifika / Fabrika / 25 Kriter Denetim (2026-12-07)
+
+| Bileşen | Dosya | Not |
+|---|---|---|
+| Onboarding | `api/manufacturer/onboarding` | 10 kanonik adım; adımlar **veriden otomatik doğrulanır** (profil, yetkili kişi, yasal belge, fabrika, ürün, sertifika, kapasite, 25 kriter ön beyanı); eksik varsa `422 ONBOARDING_INCOMPLETE` + blocker listesi; onaylı başvuru yeniden gönderilemez |
+| Yetkili kişiler | `api/manufacturer/profile/contacts` | Ekle/düzenle/sil, tek "ana iletişim" kuralı, org izolasyonu (cross-org 404), audit log |
+| Sertifika uyum | `api/manufacturer/certificates` | Geçerlilik kovaları (≤30/≤60/≤90), asgari kapsam kontrolü (ISO + sektörel), yenileme kuyruğu ve talebi |
+| Denetim gönderimi | `api/manufacturer/audits/submit` | 25 kriterde ≥15 karakter açıklama + pozitif puan için kanıt referansı; aksi halde `422 AUDIT_INCOMPLETE` |
+| Denetçi skoru | `api/manufacturer/audits/review` | 0–5 denetçi puanı, NCR/CAPA, tüm kriterler puanlanmadan kapatma engeli, açık CAPA varsa `capa_bekliyor` |
+| Denetim kilidi | `api/manufacturer/audits` (PATCH) | İncelemeye gönderilmiş denetimde ön beyan satırları salt okunur (`409 AUDIT_LOCKED`) |
+| Arayüz | `panel/firma` | Yetkili kişi yönetimi, otomatik doğrulanan onboarding adımları, eksik adım uyarıları, "İncelemeye Gönder" / "Geri Çek" |
+| Arayüz | `panel/denetim` | Tamamlanma çubuğu, bölüm bazlı ortalamalar, kanıt eksiği göstergesi, gönderim kilidi ve "İncelemeye Gönder" |
+| Arayüz | `panel/belgeler` | "Sertifika Uyum Kontrolü" kartı: eksik zorunlu kategoriler + yenileme kuyruğundan tek tıkla talep |
+| Şema | `factory_audits` | `submitted_at`, `reviewed_at`, `reviewed_by` kolonları eklendi |
+
+**Uçtan uca doğrulama:** yeni denetim → 25 kriter doldurma → gönderim (ön beyan 80/100) → denetçi puanlaması (60/100) → `tamamlandi` akışı canlı sunucuda test edildi.
+**Testler:** `npm run test:security` → **31/31** (onboarding kapısı, yetkili kişi IDOR, eksik ön beyan, denetim kilidi, sertifika kapsamı dahil).

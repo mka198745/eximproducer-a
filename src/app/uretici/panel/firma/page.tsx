@@ -1,13 +1,15 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import { Award, CheckCircle2, Clock, Save, ShieldCheck, User } from "lucide-react";
+import { Award, CheckCircle2, Clock, Plus, Save, ShieldCheck, Trash2, User } from "lucide-react";
 import {
   BTN_PRIMARY,
+  BTN_SECONDARY,
   Card,
   INPUT_CLS,
   LABEL_CLS,
   LoadingPanel,
+  Modal,
   PageHeader,
   StatusBadge,
   ToastBanner,
@@ -48,14 +50,41 @@ interface ProfilePayload {
   canViewRevenue: boolean;
 }
 
+interface OnboardingPayload {
+  application: { applicationNo: string; status: string; completionPct: number } | null;
+  steps: { id: string; stepOrder: number; stepCode: string; titleTr: string; autoCompleted: boolean; detail: string; manualNote: string }[];
+  blockers: { stepCode: string; titleTr: string; detail: string }[];
+  completionPct: number;
+  canSubmit: boolean;
+  organization: { id: string; code: string; status: string } | null;
+}
+
 export default function FirmaProfilPage() {
   const [data, setData] = useState<ProfilePayload | null>(null);
   const [tab, setTab] = useState<"profil" | "onboarding" | "performans">("profil");
   const [saving, setSaving] = useState(false);
   const [toast, setToast] = useState<{ type: "success" | "error"; text: string } | null>(null);
   const [form, setForm] = useState<Record<string, string>>({});
+  const [onboarding, setOnboarding] = useState<OnboardingPayload | null>(null);
+  const [contactOpen, setContactOpen] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [contactForm, setContactForm] = useState({
+    fullName: "",
+    title: "",
+    department: "Yönetim",
+    email: "",
+    phone: "",
+    isPrimary: false,
+    isAuthorizedSigner: false,
+  });
+
+  async function loadOnboarding() {
+    const res = await authFetch("/api/manufacturer/onboarding");
+    if (res.ok) setOnboarding(await res.json());
+  }
 
   async function load() {
+    loadOnboarding();
     const res = await authFetch("/api/manufacturer/profile");
     if (res.ok) {
       const json: ProfilePayload = await res.json();
@@ -130,6 +159,69 @@ export default function FirmaProfilPage() {
       load();
     } else {
       setToast({ type: "error", text: out.error || "Güncelleme yetkiniz yok veya hata oluştu." });
+    }
+  }
+
+  async function addContact(e: React.FormEvent) {
+    e.preventDefault();
+    const res = await authFetch("/api/manufacturer/profile/contacts", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(contactForm),
+    });
+    const out = await res.json().catch(() => ({}));
+    if (res.ok) {
+      setContactOpen(false);
+      setContactForm({ fullName: "", title: "", department: "Yönetim", email: "", phone: "", isPrimary: false, isAuthorizedSigner: false });
+      setToast({ type: "success", text: "Yetkili kişi eklendi." });
+      load();
+    } else {
+      setToast({ type: "error", text: out.error || "Yetkili kişi eklenemedi." });
+    }
+  }
+
+  async function deleteContact(id: string) {
+    const res = await authFetch("/api/manufacturer/profile/contacts", {
+      method: "DELETE",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id }),
+    });
+    if (res.ok) {
+      setToast({ type: "success", text: "Yetkili kişi kaldırıldı." });
+      load();
+    } else {
+      const out = await res.json().catch(() => ({}));
+      setToast({ type: "error", text: out.error || "Yetkili kişi kaldırılamadı." });
+    }
+  }
+
+  async function onboardingAction(action: "submit" | "withdraw" | "recheck") {
+    setBusy(true);
+    const res = await authFetch("/api/manufacturer/onboarding", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action }),
+    });
+    const out = await res.json().catch(() => ({}));
+    setBusy(false);
+    if (res.ok) {
+      setToast({
+        type: "success",
+        text:
+          action === "submit"
+            ? "Başvuru EXIMERA incelemesine gönderildi."
+            : action === "withdraw"
+              ? "Başvuru geri çekildi, taslak durumuna alındı."
+              : "Adım durumları verilerinize göre yeniden doğrulandı.",
+      });
+      load();
+    } else {
+      setToast({
+        type: "error",
+        text: out.blockers?.length
+          ? `Eksik adımlar: ${out.blockers.map((b: { titleTr: string }) => b.titleTr).join(", ")}`
+          : out.error || "İşlem tamamlanamadı.",
+      });
     }
   }
 
@@ -271,7 +363,14 @@ export default function FirmaProfilPage() {
           </Card>
 
           <div className="md:col-span-4 space-y-5">
-            <Card title="Yetkili Kişiler">
+            <Card
+              title="Yetkili Kişiler"
+              headerRight={
+                <button type="button" onClick={() => setContactOpen(true)} className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2.5 py-1 text-[11px] font-bold text-[#0B1F3A] cursor-pointer">
+                  <Plus className="h-3 w-3" />Ekle
+                </button>
+              }
+            >
               <div className="space-y-3">
                 {data.contacts.map((c) => (
                   <div key={c.id} className="rounded-lg border border-slate-100 bg-[#F5F7FA] p-3 text-xs">
@@ -280,11 +379,21 @@ export default function FirmaProfilPage() {
                         <User className="h-3.5 w-3.5 text-[#1F5EFF]" />
                         {c.fullName}
                       </span>
-                      {c.isAuthorizedSigner && (
-                        <span className="rounded bg-[#E6F7F0] px-1.5 py-0.5 text-[10px] font-semibold text-[#007A4D]">
-                          İmza Yetkili
-                        </span>
-                      )}
+                      <div className="flex items-center gap-1.5">
+                        {c.isAuthorizedSigner && (
+                          <span className="rounded bg-[#E6F7F0] px-1.5 py-0.5 text-[10px] font-semibold text-[#007A4D]">
+                            İmza Yetkili
+                          </span>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => deleteContact(c.id)}
+                          className="rounded p-1 text-slate-400 hover:bg-red-50 hover:text-red-600 cursor-pointer"
+                          aria-label="Yetkili kişiyi kaldır"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
                     </div>
                     <div className="mt-0.5 text-[#526071]">{c.title} · {c.department}</div>
                     <div className="mt-1.5 font-mono text-[11px] text-[#172033]">{c.email}</div>
@@ -315,18 +424,62 @@ export default function FirmaProfilPage() {
         <div className="grid gap-5 md:grid-cols-12">
           <Card
             className="md:col-span-8"
-            title={`10 Aşamalı Üretici Doğrulama Süreci (${data.onboarding?.applicationNo ?? "—"})`}
-            subtitle="Nihai onay EXIMERA yöneticisi tarafından verilmektedir."
+            title={`10 Aşamalı Üretici Doğrulama Süreci (${onboarding?.application?.applicationNo ?? data.onboarding?.applicationNo ?? "—"})`}
+            subtitle="Adımlar portal verilerinize göre otomatik doğrulanır. Nihai onay EXIMERA yöneticisi tarafından verilir."
             headerRight={
-              data.onboarding && (
+              <div className="flex items-center gap-2">
                 <span className="text-xs font-bold text-[#00A86B] tabular-nums">
-                  %{data.onboarding.completionPct} Tamamlandı
+                  %{onboarding?.completionPct ?? data.onboarding?.completionPct ?? 0} Tamamlandı
                 </span>
-              )
+                <button type="button" onClick={() => onboardingAction("recheck")} disabled={busy} className={BTN_SECONDARY}>
+                  Yeniden Doğrula
+                </button>
+              </div>
             }
           >
+            {onboarding && (
+              <div className="mb-4 space-y-2">
+                <div className="h-1.5 w-full overflow-hidden rounded bg-slate-200">
+                  <div className="h-1.5 rounded bg-[#00A86B] transition-all" style={{ width: `${onboarding.completionPct}%` }} />
+                </div>
+                {onboarding.blockers.length > 0 ? (
+                  <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-[11px] text-amber-900">
+                    <div className="font-bold">{onboarding.blockers.length} adım tamamlanmayı bekliyor</div>
+                    <ul className="mt-1 list-inside list-disc space-y-0.5">
+                      {onboarding.blockers.map((b) => (
+                        <li key={b.stepCode}><strong>{b.titleTr}:</strong> {b.detail}</li>
+                      ))}
+                    </ul>
+                  </div>
+                ) : (
+                  <div className="rounded-lg border border-[#00A86B]/30 bg-[#00A86B]/5 p-3 text-[11px] text-[#007A4D] font-semibold">
+                    Tüm zorunlu adımlar tamamlandı. Başvuruyu incelemeye gönderebilirsiniz.
+                  </div>
+                )}
+                <div className="flex flex-wrap gap-2">
+                  <button type="button" onClick={() => onboardingAction("submit")} disabled={busy || !onboarding.canSubmit} className={BTN_PRIMARY}>
+                    <CheckCircle2 className="h-3.5 w-3.5" />İncelemeye Gönder
+                  </button>
+                  {onboarding.application?.status === "incelemede" && (
+                    <button type="button" onClick={() => onboardingAction("withdraw")} disabled={busy} className={BTN_SECONDARY}>
+                      Başvuruyu Geri Çek
+                    </button>
+                  )}
+                </div>
+              </div>
+            )}
             <div className="space-y-2.5">
-              {data.onboardingSteps.map((s) => (
+              {(onboarding?.steps ??
+                data.onboardingSteps.map((s) => ({
+                  id: s.id,
+                  stepOrder: s.stepOrder,
+                  stepCode: "",
+                  titleTr: s.titleTr,
+                  autoCompleted: s.status === "tamamlandi" || s.status === "onaylandi",
+                  detail: s.note,
+                  manualNote: s.note,
+                }))
+              ).map((s) => (
                 <div
                   key={s.id}
                   className="flex items-center justify-between gap-3 rounded-xl border border-slate-100 bg-slate-50/60 px-4 py-3 text-xs"
@@ -334,19 +487,17 @@ export default function FirmaProfilPage() {
                   <div className="flex items-center gap-3">
                     <span
                       className={`flex h-7 w-7 items-center justify-center rounded-full text-xs font-bold ${
-                        s.status === "onaylandi" || s.status === "tamamlandi"
-                          ? "bg-[#00A86B] text-white"
-                          : "bg-slate-200 text-slate-600"
+                        s.autoCompleted ? "bg-[#00A86B] text-white" : "bg-slate-200 text-slate-600"
                       }`}
                     >
-                      {s.status === "onaylandi" ? <CheckCircle2 className="h-4 w-4" /> : s.stepOrder}
+                      {s.autoCompleted ? <CheckCircle2 className="h-4 w-4" /> : s.stepOrder}
                     </span>
                     <div>
                       <div className="font-semibold text-[#0B1F3A]">{s.titleTr}</div>
-                      {s.note && <div className="text-[11px] text-[#526071]">{s.note}</div>}
+                      <div className="text-[11px] text-[#526071]">{s.detail || s.manualNote || "Doğrulama bekliyor"}</div>
                     </div>
                   </div>
-                  <StatusBadge status={s.status} size="xs" />
+                  <StatusBadge status={s.autoCompleted ? "tamamlandi" : "eksik"} size="xs" />
                 </div>
               ))}
             </div>
@@ -431,6 +582,23 @@ export default function FirmaProfilPage() {
           </div>
         </Card>
       )}
+      <Modal open={contactOpen} onClose={() => setContactOpen(false)} title="Yetkili Kişi Ekle">
+        <form onSubmit={addContact} className="space-y-3">
+          <div><label className={LABEL_CLS}>Ad Soyad *</label><input required minLength={3} className={INPUT_CLS} value={contactForm.fullName} onChange={(e) => setContactForm({ ...contactForm, fullName: e.target.value })} /></div>
+          <div><label className={LABEL_CLS}>Unvan *</label><input required minLength={2} className={INPUT_CLS} value={contactForm.title} onChange={(e) => setContactForm({ ...contactForm, title: e.target.value })} /></div>
+          <div><label className={LABEL_CLS}>Departman</label><input className={INPUT_CLS} value={contactForm.department} onChange={(e) => setContactForm({ ...contactForm, department: e.target.value })} /></div>
+          <div><label className={LABEL_CLS}>E-Posta *</label><input type="email" required className={INPUT_CLS} value={contactForm.email} onChange={(e) => setContactForm({ ...contactForm, email: e.target.value })} /></div>
+          <div><label className={LABEL_CLS}>Telefon *</label><input required minLength={7} className={INPUT_CLS} value={contactForm.phone} onChange={(e) => setContactForm({ ...contactForm, phone: e.target.value })} /></div>
+          <div className="flex flex-wrap gap-4 text-xs text-[#0B1F3A]">
+            <label className="flex items-center gap-1.5"><input type="checkbox" className="h-4 w-4 accent-[#1F5EFF]" checked={contactForm.isPrimary} onChange={(e) => setContactForm({ ...contactForm, isPrimary: e.target.checked })} />Ana iletişim kişisi</label>
+            <label className="flex items-center gap-1.5"><input type="checkbox" className="h-4 w-4 accent-[#1F5EFF]" checked={contactForm.isAuthorizedSigner} onChange={(e) => setContactForm({ ...contactForm, isAuthorizedSigner: e.target.checked })} />İmza yetkilisi</label>
+          </div>
+          <div className="flex justify-end gap-2 pt-2">
+            <button type="button" onClick={() => setContactOpen(false)} className={BTN_SECONDARY}>İptal</button>
+            <button type="submit" className={BTN_PRIMARY}>Kaydet</button>
+          </div>
+        </form>
+      </Modal>
     </div>
   );
 }

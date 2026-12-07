@@ -52,6 +52,11 @@ export default function BelgelerPage() {
   const [historyDoc, setHistoryDoc] = useState<DocItem | null>(null);
   const [fileObj, setFileObj] = useState<File | null>(null);
   const [toast, setToast] = useState<{ type: "success" | "error"; text: string } | null>(null);
+  const [cert, setCert] = useState<{
+    scope: { categoryCode: string; label: string; required: boolean; satisfied: boolean; validCount: number }[];
+    summary: { complianceOk: boolean; missingRequired: string[]; expiringSoon: number; expired: number };
+    renewalQueue: { id: string; title: string; expiryDate: string | null; daysRemaining: number | null }[];
+  } | null>(null);
 
   const [form, setForm] = useState({
     title: "",
@@ -68,13 +73,32 @@ export default function BelgelerPage() {
 
   async function load() {
     setLoading(true);
-    const res = await authFetch("/api/manufacturer/documents");
+    const [res, certRes] = await Promise.all([
+      authFetch("/api/manufacturer/documents"),
+      authFetch("/api/manufacturer/certificates"),
+    ]);
     if (res.ok) {
       const d = await res.json();
       setDocs(d.documents || []);
       setSummary(d.summary || summary);
     }
+    if (certRes.ok) setCert(await certRes.json());
     setLoading(false);
+  }
+
+  async function requestRenewal(documentId: string) {
+    const res = await authFetch("/api/manufacturer/certificates", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action: "request_renewal", documentId }),
+    });
+    const out = await res.json().catch(() => ({}));
+    if (res.ok) {
+      setToast({ type: "success", text: "Yenileme talebi açıldı ve denetim loguna işlendi." });
+      load();
+    } else {
+      setToast({ type: "error", text: out.error || "Yenileme talebi açılamadı." });
+    }
   }
 
   useEffect(() => {
@@ -122,18 +146,6 @@ export default function BelgelerPage() {
     }
   }
 
-  async function requestRenewal(id: string) {
-    const res = await authFetch("/api/manufacturer/documents", {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ id, renewalRequested: true, note: "Yenileme süreci başlatıldı." }),
-    });
-    if (res.ok) {
-      setToast({ type: "success", text: "Yenileme talebi kaydedildi." });
-      load();
-    }
-  }
-
   if (loading) return <LoadingPanel />;
 
   const visible = filter === "tumu" ? docs : docs.filter((d) => d.scope === filter);
@@ -171,6 +183,50 @@ export default function BelgelerPage() {
         <KpiCard label="Kritik (≤30 Gün)" value={summary.critical30} subtext="Acil yenileme gerekli" icon={<RefreshCw className="h-4 w-4" />} tone={summary.critical30 > 0 ? "red" : "slate"} />
         <KpiCard label="Uyarı (31-60 Gün)" value={summary.warning60} subtext="Yenileme planlayın" icon={<RefreshCw className="h-4 w-4" />} tone={summary.warning60 > 0 ? "amber" : "slate"} />
       </div>
+
+      {cert && (
+        <Card className="mb-4" title="Sertifika Uyum Kontrolü" subtitle="Asgari kapsam EXIMERA yapılandırmasına göre değerlendirilir; süresi dolan sertifikaya bağlı ürünler askıya alınır.">
+          <div className="grid gap-3 md:grid-cols-2">
+            <div className="space-y-2">
+              {cert.scope.map((sc) => (
+                <div key={sc.categoryCode} className="flex items-center justify-between rounded-lg border border-slate-200 px-3 py-2 text-xs">
+                  <span className="font-semibold text-[#0B1F3A]">{sc.label}</span>
+                  <span className={sc.satisfied ? "text-[#007A4D] font-bold" : "text-red-700 font-bold"}>
+                    {sc.satisfied ? `Uygun · ${sc.validCount}` : "Eksik"}
+                  </span>
+                </div>
+              ))}
+              {!cert.summary.complianceOk && (
+                <div className="rounded-lg border border-red-200 bg-red-50 p-2.5 text-[11px] text-red-800">
+                  Eksik zorunlu sertifika: {cert.summary.missingRequired.join(", ")}
+                </div>
+              )}
+            </div>
+            <div>
+              <div className="text-[10px] font-bold uppercase tracking-wider text-[#526071]">Yenileme kuyruğu</div>
+              {cert.renewalQueue.length === 0 ? (
+                <p className="mt-2 text-xs text-[#526071]">Yaklaşan vadesi olan sertifika yok.</p>
+              ) : (
+                <div className="mt-2 space-y-2">
+                  {cert.renewalQueue.slice(0, 4).map((q) => (
+                    <div key={q.id} className="flex items-center justify-between gap-2 rounded-lg border border-amber-200 bg-amber-50/60 px-3 py-2 text-[11px]">
+                      <div>
+                        <div className="font-semibold text-[#0B1F3A]">{q.title}</div>
+                        <div className="text-[#526071]">
+                          {q.daysRemaining === null ? "Süresiz" : q.daysRemaining < 0 ? `${Math.abs(q.daysRemaining)} gün gecikmiş` : `${q.daysRemaining} gün kaldı`}
+                        </div>
+                      </div>
+                      <button type="button" onClick={() => requestRenewal(q.id)} className="rounded border border-amber-300 bg-white px-2 py-1 text-[10px] font-bold text-amber-900 cursor-pointer">
+                        Yenileme Talebi
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+        </Card>
+      )}
 
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap gap-1.5">

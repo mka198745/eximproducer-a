@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import { ClipboardCheck, Plus, Save } from "lucide-react";
+import { ClipboardCheck, Plus, Save, Send } from "lucide-react";
 import {
   BTN_PRIMARY,
   BTN_SECONDARY,
@@ -43,6 +43,8 @@ interface AuditItem {
   selfScore100: number;
   auditorScore100: number;
   summaryNote: string;
+  submittedAt?: string | null;
+  reviewedAt?: string | null;
 }
 
 export default function DenetimPage() {
@@ -133,11 +135,40 @@ export default function DenetimPage() {
     }
   }
 
+  async function submitAudit() {
+    const res = await authFetch("/api/manufacturer/audits/submit", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ auditId: activeId }),
+    });
+    const out = await res.json().catch(() => ({}));
+    if (res.ok) {
+      setToast({ type: "success", text: `Ön beyan EXIMERA incelemesine gönderildi. Skor: ${out.selfScore100} / 100` });
+      load(activeId);
+    } else {
+      setToast({
+        type: "error",
+        text: out.blockers?.length
+          ? `Eksik kriterler: ${out.blockers.slice(0, 4).map((b: { orderNo: number }) => `#${b.orderNo}`).join(", ")}${out.blockers.length > 4 ? "…" : ""}`
+          : out.error || "Denetim gönderilemedi.",
+      });
+    }
+  }
+
   if (loading) return <LoadingPanel />;
 
   const activeAudit = audits.find((a) => a.id === activeId);
   const openCapaCount = rows.filter((r) => r.response?.capaStatus === "acik").length;
   const shownRows = onlyCapa ? rows.filter((r) => r.response?.capaStatus === "acik" || r.response?.nonConformity) : rows;
+  const declaredCount = rows.filter((r) => (r.response?.selfDeclaration ?? "").trim().length >= 15).length;
+  const evidenceMissing = rows.filter((r) => (r.response?.selfScore ?? 0) > 0 && !(r.response?.evidenceRef ?? "").trim()).length;
+  const sectionStats = Array.from(new Set(rows.map((r) => r.criterion.sectionTr))).map((section) => {
+    const items = rows.filter((r) => r.criterion.sectionTr === section);
+    const declared = items.filter((r) => (r.response?.selfDeclaration ?? "").trim().length >= 15).length;
+    const avg = items.length > 0 ? items.reduce((sum, r) => sum + (r.response?.selfScore ?? 0), 0) / items.length : 0;
+    return { section, total: items.length, declared, avg: Math.round(avg * 10) / 10 };
+  });
+  const locked = activeAudit ? activeAudit.status !== "on_beyan" : false;
 
   return (
     <div>
@@ -175,6 +206,39 @@ export default function DenetimPage() {
             <KpiCard label="EXIMERA Denetçi Puanı" value={activeAudit.auditorScore100 > 0 ? `${activeAudit.auditorScore100} / 100` : "Bekleniyor"} subtext={activeAudit.auditorName || "Atanmadı"} tone="green" />
             <KpiCard label="Açık Bulgu / CAPA" value={openCapaCount} subtext="Düzeltici faaliyet bekleyen" tone={openCapaCount > 0 ? "amber" : "green"} />
             <KpiCard label="Denetim Durumu" value={<StatusBadge status={activeAudit.status} />} subtext={`Tarih: ${activeAudit.auditDate}`} tone="navy" />
+          </div>
+
+          <div className="mb-4 rounded-xl border border-slate-200 bg-white p-4">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <div className="text-xs font-bold text-[#0B1F3A]">Ön beyan tamamlanma durumu</div>
+                <div className="text-[11px] text-[#526071]">
+                  {declaredCount}/25 kriter açıklaması · {evidenceMissing} kriterde kanıt eksik · {openCapaCount} açık CAPA
+                </div>
+              </div>
+              <div className="flex items-center gap-2">
+                <span className="text-xs font-bold tabular-nums text-[#0B1F3A]">%{Math.round((declaredCount / 25) * 100)}</span>
+                <button type="button" onClick={submitAudit} disabled={locked || declaredCount < 25 || evidenceMissing > 0} className={BTN_PRIMARY}>
+                  <Send className="h-3.5 w-3.5" />
+                  {locked ? "İncelemede / Kilitli" : "İncelemeye Gönder"}
+                </button>
+              </div>
+            </div>
+            <div className="mt-2 h-1.5 w-full overflow-hidden rounded bg-slate-200">
+              <div className="h-1.5 rounded bg-[#1F5EFF] transition-all" style={{ width: `${(declaredCount / 25) * 100}%` }} />
+            </div>
+            <div className="mt-3 flex flex-wrap gap-2">
+              {sectionStats.map((st) => (
+                <span key={st.section} className="rounded-full border border-slate-200 bg-[#F5F7FA] px-2.5 py-1 text-[10px] font-semibold text-[#526071]">
+                  {st.section}: {st.declared}/{st.total} · ort. {st.avg}/5
+                </span>
+              ))}
+            </div>
+            {locked && (
+              <p className="mt-2 text-[11px] text-amber-700">
+                Denetim {activeAudit?.status === "tamamlandi" ? "tamamlandı" : "incelemede"}; ön beyan satırları salt okunurdur.
+              </p>
+            )}
           </div>
 
           {activeAudit.summaryNote && (
@@ -247,7 +311,7 @@ export default function DenetimPage() {
                           )}
                         </td>
                         <td className="px-4 py-3 text-right">
-                          {r && (
+                          {r && !locked && (
                             <button
                               type="button"
                               onClick={() => {

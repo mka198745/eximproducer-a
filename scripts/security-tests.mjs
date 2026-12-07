@@ -464,6 +464,136 @@ async function main() {
     fail("25. Bilinmeyen custom izin kodu reddedilir", `HTTP ${badPermission.status}`);
   }
 
+  // ------------------------------------------------- FAZ 2 altyapı testleri
+  const onboarding = await api("/api/manufacturer/onboarding", { token: tokenA2 });
+  const resubmit = await api("/api/manufacturer/onboarding", {
+    token: tokenA2,
+    method: "POST",
+    body: { action: "submit" },
+  });
+  if (
+    onboarding.status === 200 &&
+    (onboarding.json?.steps ?? []).length === 10 &&
+    onboarding.json?.completionPct === 100 &&
+    resubmit.status === 409
+  ) {
+    ok("26. Onboarding 10 adım + onaylı başvuru kilidi", `%${onboarding.json.completionPct}, tekrar gönderim HTTP 409`);
+  } else {
+    fail(
+      "26. Onboarding 10 adım + onaylı başvuru kilidi",
+      `GET ${onboarding.status} (${(onboarding.json?.steps ?? []).length} adım, %${onboarding.json?.completionPct}), POST ${resubmit.status}`
+    );
+  }
+
+  const newContact = await api("/api/manufacturer/profile/contacts", {
+    token: tokenA2,
+    method: "POST",
+    body: {
+      fullName: "IDOR Test Kişi",
+      title: "Test Uzmanı",
+      department: "Kalite",
+      email: `idor.${Date.now()}@anadolucelik.com.tr`,
+      phone: "+90 262 000 00 00",
+    },
+  });
+  const contactId = newContact.json?.id;
+  const crossDelete = contactId
+    ? await api("/api/manufacturer/profile/contacts", {
+        token: tokenB,
+        method: "DELETE",
+        body: { id: contactId },
+      })
+    : { status: 0 };
+  const ownDelete = contactId
+    ? await api("/api/manufacturer/profile/contacts", {
+        token: tokenA2,
+        method: "DELETE",
+        body: { id: contactId },
+      })
+    : { status: 0 };
+  if (newContact.status === 201 && crossDelete.status === 404 && ownDelete.status === 200) {
+    ok("27. Yetkili kişi çapraz organizasyon koruması", `oluştur 201, B→404, A→200`);
+  } else {
+    fail("27. Yetkili kişi çapraz organizasyon koruması", `${newContact.status}/${crossDelete.status}/${ownDelete.status}`);
+  }
+
+  const auditList = await api("/api/manufacturer/audits", { token: tokenA2 });
+  const newAudit = await api("/api/manufacturer/audits", {
+    token: tokenA2,
+    method: "POST",
+    body: {
+      factoryId: auditList.json?.factories?.[0]?.id ?? "",
+      auditType: "periyodik",
+      auditDate: new Date().toISOString().slice(0, 10),
+    },
+  });
+  const newAuditId = newAudit.json?.id;
+  const earlySubmit = newAuditId
+    ? await api("/api/manufacturer/audits/submit", {
+        token: tokenA2,
+        method: "POST",
+        body: { auditId: newAuditId },
+      })
+    : { status: 0 };
+  if (newAudit.status === 201 && earlySubmit.status === 422 && earlySubmit.json?.code === "AUDIT_INCOMPLETE") {
+    ok("28. Eksik ön beyan incelemeye gönderilemez", "HTTP 422 AUDIT_INCOMPLETE");
+  } else {
+    fail("28. Eksik ön beyan incelemeye gönderilemez", `${newAudit.status} → ${earlySubmit.status} ${earlySubmit.json?.code ?? ""}`);
+  }
+
+  const completedAudit = (auditList.json?.audits ?? []).find((a) => a.status !== "on_beyan");
+  let lockedPatch = { status: 0 };
+  if (completedAudit) {
+    const detail = await api(`/api/manufacturer/audits?auditId=${encodeURIComponent(completedAudit.id)}`, {
+      token: tokenA2,
+    });
+    const lockedResponseId = detail.json?.rows?.find((r) => r.response)?.response?.id;
+    if (lockedResponseId) {
+      lockedPatch = await api("/api/manufacturer/audits", {
+        token: tokenA2,
+        method: "PATCH",
+        body: {
+          responseId: lockedResponseId,
+          selfScore: 3,
+          selfDeclaration: "Kilit testi",
+          evidenceRef: "test",
+        },
+      });
+    }
+  }
+  if (lockedPatch.status === 409 && lockedPatch.json?.code === "AUDIT_LOCKED") {
+    ok("29. Tamamlanan denetim ön beyanı kilitlidir", "HTTP 409 AUDIT_LOCKED");
+  } else {
+    fail("29. Tamamlanan denetim ön beyanı kilitlidir", `HTTP ${lockedPatch.status} ${lockedPatch.json?.code ?? ""}`);
+  }
+
+  const certificates = await api("/api/manufacturer/certificates", { token: tokenA2 });
+  const docsForCert = await api("/api/manufacturer/documents", { token: tokenA2 });
+  const nonCertificate = (docsForCert.json?.documents ?? []).find((d) => d.scope !== "sertifika");
+  const wrongRenewal = nonCertificate
+    ? await api("/api/manufacturer/certificates", {
+        token: tokenA2,
+        method: "POST",
+        body: { action: "request_renewal", documentId: nonCertificate.id },
+      })
+    : { status: 0 };
+  if (
+    certificates.status === 200 &&
+    (certificates.json?.scope ?? []).length === 2 &&
+    Array.isArray(certificates.json?.renewalQueue) &&
+    wrongRenewal.status === 400
+  ) {
+    ok(
+      "30. Sertifika uyum özeti + kapsam doğrulaması",
+      `${certificates.json.summary.total} sertifika, ${certificates.json.summary.missingRequired.length} eksik kategori`
+    );
+  } else {
+    fail(
+      "30. Sertifika uyum özeti + kapsam doğrulaması",
+      `GET ${certificates.status}, yanlış yenileme ${wrongRenewal.status}`
+    );
+  }
+
   console.log(`\n────────────────────────────────────────────`);
   console.log(`Sonuç: ${passed} geçti, ${failed} kaldı`);
   if (failed > 0) {
