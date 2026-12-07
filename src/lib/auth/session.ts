@@ -120,10 +120,13 @@ export async function createUserSession(params: {
   organizationId: string;
   ipAddress?: string;
   userAgent?: string;
+  /** Oturum ömrü (gün). Verilmezse 7 gün; sistem ayarlarından geçilebilir. */
+  ttlDays?: number;
 }): Promise<{ token: string; expiresAt: Date; sessionId: string }> {
   const token = generateSessionToken();
   const tokenHash = hashToken(token);
-  const expiresAt = new Date(Date.now() + SESSION_TTL_SECONDS * 1000);
+  const ttlDays = Math.min(30, Math.max(1, params.ttlDays ?? SESSION_TTL_DAYS));
+  const expiresAt = new Date(Date.now() + ttlDays * 24 * 60 * 60 * 1000);
   const sessionId = generateId("sess");
 
   await db.insert(userSessions).values({
@@ -149,7 +152,7 @@ export function attachSessionCookie(
   res.cookies.set(SESSION_COOKIE_NAME, token, {
     ...policy,
     expires: expiresAt,
-    maxAge: SESSION_TTL_SECONDS,
+    maxAge: Math.max(60, Math.floor((expiresAt.getTime() - Date.now()) / 1000)),
   });
 }
 
@@ -403,13 +406,14 @@ export async function revokeSessionByToken(token: string): Promise<void> {
  */
 export async function rotateSessionToken(
   auth: AuthContext,
-  meta?: { ipAddress?: string; userAgent?: string }
+  meta?: { ipAddress?: string; userAgent?: string; ttlDays?: number }
 ): Promise<{ token: string; expiresAt: Date; sessionId: string }> {
   const created = await createUserSession({
     userId: auth.userId,
     organizationId: auth.organizationId,
     ipAddress: meta?.ipAddress,
     userAgent: meta?.userAgent,
+    ttlDays: meta?.ttlDays,
   });
   await revokeSession(auth.sessionId);
   return created;

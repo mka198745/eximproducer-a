@@ -332,6 +332,138 @@ async function main() {
     fail("18. Logout token'ı iptal eder", `${beforeLogout.status} → ${afterLogout.status}`);
   }
 
+  // ------------------------------------------------- FAZ 1 altyapı testleri
+  // Test 14 handoff, oturumu rotate ettiği için yeni token alınır.
+  const tokenA2 = await login(ORG_A.owner);
+
+  const secEvents = await api("/api/manufacturer/security/events?limit=20", { token: tokenA2 });
+  const secEventsProd = await api("/api/manufacturer/security/events?limit=20", { token: tokenAProd });
+  if (secEvents.status === 200 && Array.isArray(secEvents.json?.events) && secEventsProd.status === 403) {
+    ok(
+      "19. Güvenlik olay akışı yetkiye bağlı",
+      `owner HTTP 200 (${secEvents.json.summary.total} olay), üretim HTTP 403`
+    );
+  } else {
+    fail("19. Güvenlik olay akışı yetkiye bağlı", `owner ${secEvents.status}, üretim ${secEventsProd.status}`);
+  }
+
+  const settingsGet = await api("/api/manufacturer/settings", { token: tokenA2 });
+  const ttlOk = Number(settingsGet.json?.effective?.session_ttl_days ?? 0);
+  const badSetting = await api("/api/manufacturer/settings", {
+    token: tokenA2,
+    method: "PATCH",
+    body: { updates: { session_ttl_days: 999 } },
+  });
+  const goodSetting = await api("/api/manufacturer/settings", {
+    token: tokenA2,
+    method: "PATCH",
+    body: { updates: { max_failed_logins: 8 } },
+  });
+  if (settingsGet.status === 200 && ttlOk >= 1 && badSetting.status === 422 && goodSetting.status === 200) {
+    ok("20. Ayar katmanı aralık doğrulaması yapar", `oturum TTL ${ttlOk} gün, 999 gün → HTTP 422`);
+  } else {
+    fail(
+      "20. Ayar katmanı aralık doğrulaması yapar",
+      `GET ${settingsGet.status}, kötü ${badSetting.status}, iyi ${goodSetting.status}`
+    );
+  }
+
+  const weakPassword = await api("/api/manufacturer/auth/change-password", {
+    token: tokenA2,
+    method: "POST",
+    body: { currentPassword: PASSWORD, newPassword: "abc123" },
+  });
+  if (weakPassword.status === 422 && weakPassword.json?.code === "PASSWORD_POLICY") {
+    ok("21. Zayıf parola politikası reddedilir", "HTTP 422 PASSWORD_POLICY");
+  } else {
+    fail("21. Zayıf parola politikası reddedilir", `HTTP ${weakPassword.status} ${weakPassword.json?.code ?? ""}`);
+  }
+
+  const inviteEmail = `guvenlik.test.${Date.now()}@anadolucelik.com.tr`;
+  const inviteRes = await api("/api/manufacturer/organization/invitations", {
+    token: tokenA2,
+    method: "POST",
+    body: { email: inviteEmail, fullName: "Güvenlik Testi", roleCode: "employee", note: "otomatik test" },
+  });
+  const inviteToken = inviteRes.json?.inviteToken;
+  let invitePreview = { status: 0 };
+  let inviteAccept = { status: 0 };
+  let inviteReuse = { status: 0 };
+  if (inviteRes.status === 201 && inviteToken) {
+    invitePreview = await api(`/api/manufacturer/auth/accept-invite?token=${encodeURIComponent(inviteToken)}`);
+    inviteAccept = await api("/api/manufacturer/auth/accept-invite", {
+      method: "POST",
+      body: { token: inviteToken, password: "Guvenlik2026!X", fullName: "Güvenlik Testi" },
+    });
+    inviteReuse = await api("/api/manufacturer/auth/accept-invite", {
+      method: "POST",
+      body: { token: inviteToken, password: "Guvenlik2026!X" },
+    });
+  }
+  if (
+    invitePreview.status === 200 &&
+    inviteAccept.status === 200 &&
+    inviteAccept.json?.token &&
+    [404, 409, 410].includes(inviteReuse.status)
+  ) {
+    ok("22. Davet tek kullanımlıktır", `önizleme 200, kabul 200, tekrar ${inviteReuse.status}`);
+  } else {
+    fail(
+      "22. Davet tek kullanımlıktır",
+      `oluştur ${inviteRes.status}, önizleme ${invitePreview.status}, kabul ${inviteAccept.status}, tekrar ${inviteReuse.status}`
+    );
+  }
+
+  let lockedFinal = { status: 0 };
+  const lockAttempts = [];
+  for (let i = 0; i < 8; i++) {
+    const r = await api("/api/manufacturer/auth/login", {
+      method: "POST",
+      body: { email: inviteEmail, password: `YanlisParola!${i}` },
+    });
+    lockAttempts.push(r.status);
+  }
+  lockedFinal = await api("/api/manufacturer/auth/login", {
+    method: "POST",
+    body: { email: inviteEmail, password: "Guvenlik2026!X" },
+  });
+  if (lockAttempts.every((st) => [401, 423].includes(st)) && lockedFinal.status === 423) {
+    ok("23. Art arda hatalı giriş hesabı kilitler", `${lockAttempts.join("/")} → doğru parola HTTP 423`);
+  } else {
+    fail(
+      "23. Art arda hatalı giriş hesabı kilitler",
+      `${lockAttempts.join("/")} → ${lockedFinal.status}`
+    );
+  }
+
+  const sessionsRes = await api("/api/manufacturer/auth/sessions", { token: tokenA2 });
+  const currentCount = (sessionsRes.json?.sessions ?? []).filter((x) => x.isCurrent).length;
+  const revokeOthers = await api("/api/manufacturer/auth/sessions", {
+    token: tokenA2,
+    method: "DELETE",
+    body: { others: true },
+  });
+  if (sessionsRes.status === 200 && currentCount === 1 && revokeOthers.status === 200) {
+    ok("24. Oturum listesi ve iptali çalışır", `mevcut oturum 1, iptal ${revokeOthers.json?.revoked}`);
+  } else {
+    fail("24. Oturum listesi ve iptali çalışır", `GET ${sessionsRes.status}, DELETE ${revokeOthers.status}`);
+  }
+
+  const usersRes = await api("/api/manufacturer/organization/users", { token: tokenA2 });
+  const targetMember = (usersRes.json?.users ?? []).find((u) => u.roleCode === "production_manager");
+  const badPermission = targetMember
+    ? await api("/api/manufacturer/organization/users", {
+        token: tokenA2,
+        method: "PATCH",
+        body: { membershipId: targetMember.membershipId, customPermissions: ["root:everything"] },
+      })
+    : { status: 0 };
+  if (badPermission.status === 400) {
+    ok("25. Bilinmeyen custom izin kodu reddedilir", "HTTP 400");
+  } else {
+    fail("25. Bilinmeyen custom izin kodu reddedilir", `HTTP ${badPermission.status}`);
+  }
+
   console.log(`\n────────────────────────────────────────────`);
   console.log(`Sonuç: ${passed} geçti, ${failed} kaldı`);
   if (failed > 0) {

@@ -153,7 +153,7 @@ Master prompt'un fazlarına göre ayrıntılı denetim: **[docs/FAZ-DURUM-RAPORU
 Passenger/CloudLinux dağıtımı: **[docs/DEPLOYMENT-PASSENGER.md](docs/DEPLOYMENT-PASSENGER.md)**
 
 ```bash
-npm run test:security     # Bölüm 30 güvenlik testleri (19 senaryo, canlı sunucuya karşı)
+npm run test:security     # Bölüm 30 güvenlik testleri (26 senaryo, canlı sunucuya karşı)
 npm run backup            # pg_dump + storage + manifest → backups/<UTC>/
 npm run restore -- backups/20261207T131004Z --yes
 npm run build:standalone  # .next/standalone/server.js (Passenger startup dosyası)

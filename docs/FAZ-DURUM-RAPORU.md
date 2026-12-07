@@ -41,7 +41,7 @@ hazırlığı (test, yedekleme, deployment, veri göçü) düşük. Bu turda FAZ
 | Rapor tipi | 15 (Bölüm 31) | **14** (+ bu turda `performans`) |
 | Audit log | Zorunlu | ✅ `audit_logs`, `security_events` yok |
 | Depolama | Özel klasör + metadata | ✅ `stored_files` + `storage/manufacturer/...` |
-| Otomatik test | Bölüm 30/33 | **0 → bu turda 19 güvenlik testi** |
+| Otomatik test | Bölüm 30/33 | **0 → 26 güvenlik testi (FAZ 1 altyapısı dahil)** |
 
 ---
 
@@ -192,7 +192,7 @@ maliyet anomali tespiti, çok dönemli trend analizi, ayrı analitik API'si.
 
 | Kalem | Durum |
 | --- | --- |
-| Güvenlik testleri (Bölüm 30, 10 senaryo) | ✅ `npm run test:security` (19 test) |
+| Güvenlik testleri (Bölüm 30, 10 senaryo) | ✅ `npm run test:security` (26 test) |
 | CSRF koruması | ✅ same-origin guard |
 | Backup / restore | ✅ `scripts/backup.sh` / `restore.sh` + retention |
 | Standalone build | ✅ `NEXT_OUTPUT_STANDALONE=true` (bu turda doğrulandı) |
@@ -241,7 +241,7 @@ maliyet anomali tespiti, çok dönemli trend analizi, ayrı analitik API'si.
 
 **Sprint A (bu tur — tamamlandı, doğrulandı):**
 - CSRF/same-origin koruması, `/api/manufacturer/capacity` ucu, `performans` raporu,
-  yedekleme/geri yükleme, 19 senaryolu güvenlik test paketi, Passenger/standalone dokümanı.
+  yedekleme/geri yükleme, 26 senaryolu güvenlik test paketi, Passenger/standalone dokümanı.
 
 **Sprint B (önerilen, 1 tur):**
 - Eksik normalize tablolar: `product_images`, `product_certifications`, `certificate_expiry_events`,
@@ -262,3 +262,25 @@ maliyet anomali tespiti, çok dönemli trend analizi, ayrı analitik API'si.
 2. Gerçek EXIMERA Core API sözleşmesi (endpoint, kimlik, alan haritası).
 3. Resmî 25 kriter denetim standardı dokümanı.
 4. Hosting: Passenger mı, yönetilen Node runtime mı?
+
+---
+
+## FAZ 1 Altyapı — Tamamlanan Güvenlik Katmanı (2026-12-07)
+
+| Bileşen | Dosya | Not |
+|---|---|---|
+| Ayar katmanı | `src/lib/settings.ts` | 7 güvenlik anahtarı, global → organizasyon override, aralık doğrulaması |
+| Parola politikası | `src/lib/security/policy.ts` | min uzunluk, karmaşıklık, yaygın/ardışık parola + e-posta/isim eşleşmesi |
+| Güvenlik olayları | `src/lib/security/events.ts`, `security_events` tablosu | 19 olay tipi, önem sırası, hassas alan maskeleme |
+| Oturum sertleştirme | `src/lib/auth/session.ts` | ayarlanabilir TTL (1–30 gün), token rotasyonu, cihaz/IP kaydı |
+| Giriş koruması | `auth/login` | IP + e-posta rate limit, sabit zamanlı doğrulama, 8 hatalı girişte kilit (423), şeffaf yeniden hash |
+| Parola değiştirme | `auth/change-password` | mevcut parola doğrulama, politika, diğer oturumların iptali |
+| Davet akışı | `organization/invitations`, `auth/accept-invite`, `/uretici/davet` | tek kullanımlık token (SHA-256), 72 saat TTL, org/rol önizlemesi |
+| Oturum yönetimi | `auth/sessions` | cihaz listesi, tek/diğer/tüm oturum iptali |
+| Ayar API | `settings` | `integration:read` / `integration:write` RBAC, audit + güvenlik olayı |
+| Olay API | `security/events` | org izolasyonlu akış + 24 saat/30 gün özeti |
+| İmzalı API | `integration` | HMAC ±5 dk, nonce defteri (`integration_nonces`) ile tekrar saldırısı engeli (409 `NONCE_REPLAY`) |
+| RBAC | `organization/users` | custom izin kodları beyaz listeye karşı doğrulanır, güvenlik olayı yazılır |
+| Arayüz | `panel/ayarlar?tab=guvenlik` | politika formu, aktif oturumlar, güvenlik olay tablosu, davet oluşturma |
+
+**Testler:** `npm run test:security` → **26/26 geçti** (kilitlenme, davet tek kullanımlığı, zayıf parola reddi, ayar aralığı, oturum iptali, custom izin doğrulaması dahil).

@@ -6,6 +6,10 @@ import { organizationUsers, users } from "@/db/schema";
 import { getClientIp, requireAuth, writeAuditLog } from "@/lib/auth/session";
 import { generateId, hashPassword } from "@/lib/security/crypto";
 import { ALL_PERMISSIONS, ROLE_DEFINITIONS, ROLE_MAP } from "@/lib/security/rbac";
+import { validatePassword } from "@/lib/security/policy";
+import { logSecurityEvent } from "@/lib/security/events";
+
+const PERMISSION_CODES = new Set(ALL_PERMISSIONS.map((p) => p.code));
 
 const createUserSchema = z.object({
   fullName: z.string().trim().min(3, "Ad soyad zorunludur."),
@@ -20,7 +24,11 @@ const patchUserSchema = z.object({
   membershipId: z.string().min(1),
   roleCode: z.string().refine((v) => Boolean(ROLE_MAP[v]), "Geçersiz rol.").optional(),
   isActive: z.boolean().optional(),
-  customPermissions: z.array(z.string()).optional(),
+  customPermissions: z
+    .array(z.string())
+    .max(ALL_PERMISSIONS.length)
+    .refine((codes) => codes.every((c) => PERMISSION_CODES.has(c)), "Geçersiz izin kodu.")
+    .optional(),
 });
 
 export async function GET(req: NextRequest) {
@@ -70,6 +78,26 @@ export async function POST(req: NextRequest) {
     );
   }
 
+  const policy = validatePassword(parsed.data.password, {
+    email: parsed.data.email,
+    fullName: parsed.data.fullName,
+  });
+  if (!policy.ok) {
+    await logSecurityEvent({
+      eventType: "PASSWORD_POLICY_REJECTED",
+      severity: "info",
+      organizationId: auth.organizationId,
+      userId: auth.userId,
+      email: auth.email,
+      ipAddress: getClientIp(req),
+      details: { scope: "user_create", targetEmail: parsed.data.email.toLowerCase(), errors: policy.errors },
+    });
+    return NextResponse.json(
+      { error: "Parola politikasına uymuyor.", code: "PASSWORD_POLICY", errors: policy.errors },
+      { status: 422 }
+    );
+  }
+
   const email = parsed.data.email.toLowerCase();
   const exists = await db.select({ id: users.id }).from(users).where(eq(users.email, email)).limit(1);
   if (exists.length > 0) {
@@ -108,6 +136,16 @@ export async function POST(req: NextRequest) {
     entityId: userId,
     ipAddress: getClientIp(req),
     details: { email, roleCode: parsed.data.roleCode },
+    severity: "security",
+  });
+  await logSecurityEvent({
+    eventType: "USER_CREATED",
+    severity: "info",
+    organizationId: auth.organizationId,
+    userId: auth.userId,
+    email: auth.email,
+    ipAddress: getClientIp(req),
+    details: { targetEmail: email, roleCode: parsed.data.roleCode },
   });
 
   return NextResponse.json({ ok: true, id: membershipId }, { status: 201 });
@@ -153,6 +191,21 @@ export async function PATCH(req: NextRequest) {
     entityId: updated.id,
     ipAddress: getClientIp(req),
     details: parsed.data,
+    severity: "security",
+  });
+  await logSecurityEvent({
+    eventType: parsed.data.isActive === false ? "USER_DEACTIVATED" : "USER_UPDATED",
+    severity: "info",
+    organizationId: auth.organizationId,
+    userId: auth.userId,
+    email: auth.email,
+    ipAddress: getClientIp(req),
+    details: {
+      membershipId: updated.id,
+      roleCode: parsed.data.roleCode ?? null,
+      isActive: parsed.data.isActive ?? null,
+      customPermissionCount: parsed.data.customPermissions?.length ?? null,
+    },
   });
 
   return NextResponse.json({ ok: true });

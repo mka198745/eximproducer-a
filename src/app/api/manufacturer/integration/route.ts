@@ -1,10 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
-import { and, desc, eq } from "drizzle-orm";
+import { and, desc, eq, lt } from "drizzle-orm";
 import { db } from "@/db";
 import {
   auditLogs,
   factoryProductionLines,
   integrationEvents,
+  integrationNonces,
   manufacturerDocuments,
   manufacturerFactories,
   manufacturerProfiles,
@@ -20,10 +21,13 @@ import { MANUFACTURER_DB_CONFIG } from "@/lib/manufacturer-db/adapter";
 import {
   checkRateLimit,
   generateId,
+  hashToken,
   signCorePayload,
   stripForbiddenCommercialFields,
   verifyCoreSignature,
 } from "@/lib/security/crypto";
+import { getSecuritySettings } from "@/lib/settings";
+import { logSecurityEvent } from "@/lib/security/events";
 
 export async function GET(req: NextRequest) {
   const guard = await requireAuth(req, "integration:read");
@@ -95,6 +99,13 @@ export async function POST(req: NextRequest) {
   const ip = getClientIp(req);
   const rl = checkRateLimit(`integration:${ip}`, 60, 60_000);
   if (!rl.allowed) {
+    await logSecurityEvent({
+      eventType: "RATE_LIMITED",
+      severity: "warning",
+      ipAddress: ip,
+      userAgent: req.headers.get("user-agent") ?? "",
+      details: { scope: "integration", retryAfterSec: rl.retryAfterSec },
+    });
     return NextResponse.json({ error: "Rate limit aşıldı." }, { status: 429 });
   }
 
@@ -114,8 +125,54 @@ export async function POST(req: NextRequest) {
     const idemKey = req.headers.get("idempotency-key") || String(body.idempotencyKey || "");
     const verification = verifyCoreSignature(ts, nonce, rawBody, sigHeader);
     if (!verification.valid) {
-      return NextResponse.json({ error: verification.reason }, { status: 401 });
+      await logSecurityEvent({
+        eventType: "INVALID_SIGNATURE",
+        severity: "critical",
+        ipAddress: ip,
+        userAgent: req.headers.get("user-agent") ?? "",
+        details: { reason: verification.reason, timestamp: ts, nonceLength: nonce.length },
+      });
+      return NextResponse.json({ error: verification.reason, code: "INVALID_SIGNATURE" }, { status: 401 });
     }
+
+    // Replay koruması: imza geçerli olsa bile aynı nonce ikinci kez kullanılamaz.
+    const now = new Date();
+    const settings = await getSecuritySettings(null);
+    const nonceTtlSeconds = Number(settings.integration_nonce_ttl_seconds ?? 600);
+    const nonceHash = hashToken(`${nonce}:${ts}`);
+
+    await db
+      .delete(integrationNonces)
+      .where(lt(integrationNonces.expiresAt, now))
+      .catch(() => undefined);
+
+    const [replay] = await db
+      .select({ id: integrationNonces.id })
+      .from(integrationNonces)
+      .where(eq(integrationNonces.nonceHash, nonceHash))
+      .limit(1);
+
+    if (replay) {
+      await logSecurityEvent({
+        eventType: "NONCE_REPLAY",
+        severity: "critical",
+        ipAddress: ip,
+        userAgent: req.headers.get("user-agent") ?? "",
+        details: { timestamp: ts, nonce: `${nonce.slice(0, 6)}…` },
+      });
+      return NextResponse.json(
+        { error: "Bu istek daha önce işlendi (nonce tekrarı).", code: "NONCE_REPLAY" },
+        { status: 409 }
+      );
+    }
+
+    await db.insert(integrationNonces).values({
+      id: generateId("inonce"),
+      nonceHash,
+      systemCode: "EXIMERA_CORE",
+      usedAt: now,
+      expiresAt: new Date(now.getTime() + nonceTtlSeconds * 1000),
+    });
     if (!idemKey) {
       return NextResponse.json({ error: "Idempotency-Key başlığı zorunludur." }, { status: 400 });
     }

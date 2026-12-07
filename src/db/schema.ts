@@ -222,8 +222,12 @@ export const invitations = pgTable(
     email: text("email").notNull(),
     fullName: text("full_name").notNull(),
     roleCode: text("role_code").notNull(),
-    status: text("status").notNull().default("bekliyor"), // bekliyor | kabul_edildi | iptal
+    status: text("status").notNull().default("bekliyor"), // bekliyor | kabul_edildi | iptal | suresi_doldu
     invitedBy: text("invited_by").notNull(),
+    tokenHash: text("token_hash").unique(), // sha256 of the one-shot invite token (raw never stored)
+    note: text("note").notNull().default(""),
+    acceptedAt: timestamp("accepted_at"),
+    acceptedUserId: text("accepted_user_id"),
     expiresAt: timestamp("expires_at").notNull(),
     createdAt: timestamp("created_at").defaultNow().notNull(),
   },
@@ -1417,3 +1421,60 @@ export const migrationHistory = pgTable("migration_history", {
   targetCompat: text("target_compat").notNull().default("sqlite,mysql,postgresql"),
   appliedAt: timestamp("applied_at").defaultNow().notNull(),
 });
+
+// ============================================================================
+// SİSTEM: ayarlar, güvenlik olayları, entegrasyon nonce defteri
+// ============================================================================
+
+// organizationId = null → platform geneli varsayılan; aksi halde organizasyona özel override.
+export const systemSettings = pgTable(
+  "system_settings",
+  {
+    id: text("id").primaryKey(),
+    organizationId: text("organization_id").references(() => organizations.id, { onDelete: "cascade" }),
+    key: text("key").notNull(),
+    value: jsonb("value").$type<unknown>().notNull(),
+    descriptionTr: text("description_tr").notNull().default(""),
+    updatedBy: text("updated_by").notNull().default(""),
+    updatedAt: timestamp("updated_at").defaultNow().notNull(),
+  },
+  (t) => [index("idx_sys_settings_org").on(t.organizationId, t.key)]
+);
+
+// Güvenlik olayları: audit_logs'tan ayrı, SIEM/uyarı odaklı akış.
+export const securityEvents = pgTable(
+  "security_events",
+  {
+    id: text("id").primaryKey(),
+    organizationId: text("organization_id"),
+    userId: text("user_id"),
+    eventType: text("event_type").notNull(),
+    // LOGIN_FAILED | LOGIN_LOCKED | RBAC_DENIED | IDOR_BLOCKED | INVALID_SIGNATURE |
+    // NONCE_REPLAY | RATE_LIMITED | INVITE_CREATED | INVITE_ACCEPTED | INVITE_REJECTED |
+    // SESSION_REVOKED | PASSWORD_CHANGED | PASSWORD_POLICY_REJECTED
+    severity: text("severity").notNull().default("info"), // info | warning | critical
+    ipAddress: text("ip_address").notNull().default(""),
+    userAgent: text("user_agent").notNull().default(""),
+    emailMasked: text("email_masked").notNull().default(""),
+    details: jsonb("details").$type<Record<string, unknown>>().notNull().default({}),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+  },
+  (t) => [
+    index("idx_sec_events_org").on(t.organizationId),
+    index("idx_sec_events_type").on(t.eventType),
+    index("idx_sec_events_created").on(t.createdAt),
+  ]
+);
+
+// EXIMERA CORE imzalı çağrılarında replay koruması (nonce tek kullanımlık).
+export const integrationNonces = pgTable(
+  "integration_nonces",
+  {
+    id: text("id").primaryKey(),
+    nonceHash: text("nonce_hash").notNull().unique(),
+    systemCode: text("system_code").notNull().default("EXIMERA_CORE"),
+    usedAt: timestamp("used_at").defaultNow().notNull(),
+    expiresAt: timestamp("expires_at").notNull(),
+  },
+  (t) => [index("idx_integration_nonces_exp").on(t.expiresAt)]
+);

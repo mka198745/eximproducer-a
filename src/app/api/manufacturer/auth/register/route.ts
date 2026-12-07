@@ -22,13 +22,16 @@ import {
   writeAuditLog,
 } from "@/lib/auth/session";
 import { checkRateLimit, generateId, hashPassword } from "@/lib/security/crypto";
+import { validatePassword } from "@/lib/security/policy";
+import { getSecuritySettings } from "@/lib/settings";
+import { logSecurityEvent } from "@/lib/security/events";
 
 const registerSchema = z.object({
   fullName: z.string().trim().min(3, "Yetkili adı soyadı en az 3 karakter olmalıdır."),
   title: z.string().trim().optional().default("Firma Yetkilisi"),
   email: z.string().trim().email("Geçerli bir e-posta adresi girin."),
   phone: z.string().trim().min(7, "Geçerli bir telefon numarası girin."),
-  password: z.string().min(8, "Parola en az 8 karakter olmalıdır."),
+  password: z.string().min(8, "Parola en az 8 karakter olmalıdır.").max(128, "Parola çok uzun."),
   legalName: z.string().trim().min(3, "Firma unvanı zorunludur."),
   tradeBrand: z.string().trim().min(2, "Ticari marka zorunludur."),
   companyType: z.string().trim().optional().default("Anonim Şirket"),
@@ -56,6 +59,13 @@ export async function POST(req: NextRequest) {
   const ip = getClientIp(req);
   const rl = checkRateLimit(`register:${ip}`, 10, 60_000);
   if (!rl.allowed) {
+    await logSecurityEvent({
+      eventType: "RATE_LIMITED",
+      severity: "warning",
+      ipAddress: ip,
+      userAgent: req.headers.get("user-agent") ?? "",
+      details: { scope: "register" },
+    });
     return NextResponse.json(
       { error: "Çok fazla başvuru denemesi. Lütfen biraz bekleyin." },
       { status: 429 }
@@ -79,6 +89,28 @@ export async function POST(req: NextRequest) {
 
   const data = parsed.data;
   const email = data.email.toLowerCase();
+
+  // Organizasyon parola politikası (system_settings) — kayıt aşamasında uygulanır.
+  const policySettings = await getSecuritySettings(null);
+  const policy = validatePassword(data.password, {
+    settings: policySettings,
+    email,
+    fullName: data.fullName ?? "",
+  });
+  if (!policy.ok) {
+    await logSecurityEvent({
+      eventType: "PASSWORD_POLICY_REJECTED",
+      severity: "info",
+      ipAddress: ip,
+      email,
+      userAgent: req.headers.get("user-agent") ?? "",
+      details: { scope: "register", errors: policy.errors },
+    });
+    return NextResponse.json(
+      { error: "Parola politikasına uyulmadı.", code: "PASSWORD_POLICY", errors: policy.errors },
+      { status: 422 }
+    );
+  }
 
   const existing = await db.select({ id: users.id }).from(users).where(eq(users.email, email)).limit(1);
   if (existing.length > 0) {

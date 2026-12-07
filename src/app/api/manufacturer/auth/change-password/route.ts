@@ -6,21 +6,19 @@ import { users, userSessions } from "@/db/schema";
 import { getClientIp, getRequestSession, writeAuditLog } from "@/lib/auth/session";
 import { hashPassword, verifyPassword } from "@/lib/password";
 import { checkRateLimit } from "@/lib/security/crypto";
+import { validatePassword, passwordStrength } from "@/lib/security/policy";
+import { getSecuritySettings } from "@/lib/settings";
+import { logSecurityEvent } from "@/lib/security/events";
 
 const schema = z.object({
   currentPassword: z.string().min(1, "Mevcut parola zorunludur."),
-  newPassword: z
-    .string()
-    .min(10, "Yeni parola en az 10 karakter olmalıdır.")
-    .max(128, "Yeni parola çok uzun.")
-    .regex(/[A-Za-zÇĞİÖŞÜçğıöşü]/, "Yeni parola en az bir harf içermelidir.")
-    .regex(/[0-9!@#$%^&*()_+\-=[\]{};':"\\|,.<>/?]/, "Yeni parola en az bir sayı veya sembol içermelidir."),
+  newPassword: z.string().min(1, "Yeni parola zorunludur.").max(128, "Yeni parola çok uzun."),
 });
 
 /**
  * POST /api/manufacturer/auth/change-password { currentPassword, newPassword }
- * Verifies the current password, stores a fresh scrypt hash and revokes every
- * other session of the user (the current one stays valid).
+ * Mevcut parolayı doğrular, organizasyon parola politikasını uygular,
+ * yeni scrypt özeti yazar ve diğer tüm oturumları iptal eder.
  */
 export async function POST(req: NextRequest) {
   const auth = await getRequestSession(req);
@@ -31,8 +29,18 @@ export async function POST(req: NextRequest) {
     );
   }
 
+  const ip = getClientIp(req);
   const rl = checkRateLimit(`change-password:${auth.userId}`, 10, 60_000);
   if (!rl.allowed) {
+    await logSecurityEvent({
+      eventType: "RATE_LIMITED",
+      severity: "warning",
+      organizationId: auth.organizationId,
+      userId: auth.userId,
+      email: auth.email,
+      ipAddress: ip,
+      details: { scope: "change-password" },
+    });
     return NextResponse.json(
       { error: `Çok fazla deneme. ${rl.retryAfterSec} saniye sonra tekrar deneyin.` },
       { status: 429 }
@@ -52,7 +60,20 @@ export async function POST(req: NextRequest) {
   }
 
   const [user] = await db.select().from(users).where(eq(users.id, auth.userId)).limit(1);
-  if (!user || !verifyPassword(parsed.data.currentPassword, user.passwordHash)) {
+  if (!user) {
+    return NextResponse.json({ error: "Kullanıcı bulunamadı." }, { status: 404 });
+  }
+
+  if (!verifyPassword(parsed.data.currentPassword, user.passwordHash)) {
+    await logSecurityEvent({
+      eventType: "LOGIN_FAILED",
+      severity: "warning",
+      organizationId: auth.organizationId,
+      userId: auth.userId,
+      email: auth.email,
+      ipAddress: ip,
+      details: { scope: "change-password", reason: "invalid_current_password" },
+    });
     await writeAuditLog({
       organizationId: auth.organizationId,
       userId: auth.userId,
@@ -61,7 +82,7 @@ export async function POST(req: NextRequest) {
       action: "PASSWORD_CHANGE_FAILED",
       entityType: "user",
       entityId: auth.userId,
-      ipAddress: getClientIp(req),
+      ipAddress: ip,
       severity: "security",
     });
     return NextResponse.json(
@@ -70,15 +91,46 @@ export async function POST(req: NextRequest) {
     );
   }
 
+  if (parsed.data.currentPassword === parsed.data.newPassword) {
+    return NextResponse.json(
+      { error: "Yeni parola mevcut paroladan farklı olmalıdır.", code: "PASSWORD_REUSED" },
+      { status: 422 }
+    );
+  }
+
+  const settings = await getSecuritySettings(auth.organizationId);
+  const policy = validatePassword(parsed.data.newPassword, {
+    settings,
+    email: auth.email,
+    fullName: auth.fullName,
+  });
+  if (!policy.ok) {
+    await logSecurityEvent({
+      eventType: "PASSWORD_POLICY_REJECTED",
+      severity: "info",
+      organizationId: auth.organizationId,
+      userId: auth.userId,
+      email: auth.email,
+      ipAddress: ip,
+      details: { scope: "change-password", errors: policy.errors },
+    });
+    return NextResponse.json(
+      { error: "Parola politikasına uyulmadı.", code: "PASSWORD_POLICY", errors: policy.errors },
+      { status: 422 }
+    );
+  }
+
   await db
     .update(users)
     .set({ passwordHash: hashPassword(parsed.data.newPassword), updatedAt: new Date() })
     .where(eq(users.id, auth.userId));
 
-  await db
+  // Diğer oturumları iptal et (mevcut oturum açık kalır).
+  const revoked = await db
     .update(userSessions)
     .set({ revokedAt: new Date() })
-    .where(and(eq(userSessions.userId, auth.userId), ne(userSessions.id, auth.sessionId)));
+    .where(and(eq(userSessions.userId, auth.userId), ne(userSessions.id, auth.sessionId)))
+    .returning({ id: userSessions.id });
 
   await writeAuditLog({
     organizationId: auth.organizationId,
@@ -88,9 +140,23 @@ export async function POST(req: NextRequest) {
     action: "PASSWORD_CHANGED",
     entityType: "user",
     entityId: auth.userId,
-    ipAddress: getClientIp(req),
+    ipAddress: ip,
+    details: { revokedOtherSessions: revoked.length },
     severity: "security",
   });
+  await logSecurityEvent({
+    eventType: "PASSWORD_CHANGED",
+    severity: "info",
+    organizationId: auth.organizationId,
+    userId: auth.userId,
+    email: auth.email,
+    ipAddress: ip,
+    details: { revokedOtherSessions: revoked.length },
+  });
 
-  return NextResponse.json({ ok: true });
+  return NextResponse.json({
+    ok: true,
+    revokedOtherSessions: revoked.length,
+    strength: passwordStrength(parsed.data.newPassword),
+  });
 }

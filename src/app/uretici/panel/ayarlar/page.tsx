@@ -5,9 +5,11 @@ import {
   Database,
   Download,
   FileSpreadsheet,
+  KeyRound,
   Lock,
   Plus,
   RefreshCw,
+  ShieldAlert,
   ShieldCheck,
   Users,
   Webhook,
@@ -48,7 +50,7 @@ const REPORT_LIST = [
 ];
 
 export default function AyarlarPage() {
-  const [tab, setTab] = useState<"kullanicilar" | "raporlar" | "entegrasyon" | "veritabani">("entegrasyon");
+  const [tab, setTab] = useState<"kullanicilar" | "raporlar" | "entegrasyon" | "guvenlik" | "veritabani">("entegrasyon");
   const [forbidden, setForbidden] = useState(false);
   const [loading, setLoading] = useState(true);
   const [members, setMembers] = useState<{ membershipId: string; fullName: string; email: string; title: string; roleCode: string; roleNameTr: string; isActive: boolean }[]>([]);
@@ -56,7 +58,18 @@ export default function AyarlarPage() {
   const [events, setEvents] = useState<{ id: string; sourceSystem: string; targetSystem: string; eventType: string; orderReference: string; idempotencyKey: string; status: string; retryCount: number; strippedSensitiveFields: string[]; errorMessage: string | null; transferredAt: string }[]>([]);
   const [logs, setLogs] = useState<{ id: string; userEmail: string; roleCode: string; action: string; entityType: string; entityId: string; severity: string; createdAt: string }[]>([]);
   const [dbConfig, setDbConfig] = useState<Record<string, unknown> | null>(null);
+  const [secSettings, setSecSettings] = useState<Record<string, number | boolean> | null>(null);
+  const [secDefinitions, setSecDefinitions] = useState<{ key: string; label: string; description: string; type: string; min?: number; max?: number; unit?: string }[]>([]);
+  const [secEvents, setSecEvents] = useState<{ id: string; eventType: string; severity: string; email: string | null; ipAddress: string | null; details: Record<string, unknown>; createdAt: string }[]>([]);
+  const [secSummary, setSecSummary] = useState<{ total: number; last24h: number; criticalLast24h: number; bySeverity: Record<string, number> } | null>(null);
+  const [sessions, setSessions] = useState<{ id: string; clientLabel: string; ipAddress: string; createdAt: string; expiresAt: string; isCurrent: boolean }[]>([]);
+  const [secSaving, setSecSaving] = useState(false);
   const [openUser, setOpenUser] = useState(false);
+  const [openInvite, setOpenInvite] = useState(false);
+  const [inviteForm, setInviteForm] = useState({ email: "", fullName: "", roleCode: "employee", note: "" });
+  const [inviteLink, setInviteLink] = useState<string | null>(null);
+  const [inviteEmail, setInviteEmail] = useState("");
+  const [pendingInvites, setPendingInvites] = useState<{ id: string; email: string; fullName: string; roleNameTr: string; status: string; expiresAt: string; invitedBy: string }[]>([]);
   const [simResult, setSimResult] = useState<{ rfqCode?: string; strippedSensitiveFields?: string[]; idempotencyKey?: string; duplicate?: boolean; message?: string } | null>(null);
   const [toast, setToast] = useState<{ type: "success" | "error" | "info"; text: string } | null>(null);
 
@@ -70,9 +83,10 @@ export default function AyarlarPage() {
 
   async function load() {
     setLoading(true);
-    const [uRes, iRes] = await Promise.all([
+    const [uRes, iRes, invRes] = await Promise.all([
       authFetch("/api/manufacturer/organization/users"),
       authFetch("/api/manufacturer/integration"),
+      authFetch("/api/manufacturer/organization/invitations"),
     ]);
     if (uRes.status === 403 && iRes.status === 403) {
       setForbidden(true);
@@ -90,12 +104,16 @@ export default function AyarlarPage() {
       setLogs(idata.auditLogs || []);
       setDbConfig(idata.dbConfig || null);
     }
+    if (invRes.ok) {
+      const invData = await invRes.json();
+      setPendingInvites((invData.invitations || []).filter((x: { status: string }) => x.status === "bekliyor"));
+    }
     setLoading(false);
   }
 
   useEffect(() => {
     const apply = (t: string | null) => {
-      if (t === "kullanicilar" || t === "raporlar" || t === "veritabani" || t === "entegrasyon") setTab(t);
+      if (t === "kullanicilar" || t === "raporlar" || t === "veritabani" || t === "entegrasyon" || t === "guvenlik") setTab(t);
       else setTab("entegrasyon");
     };
     if (typeof window !== "undefined") {
@@ -103,10 +121,110 @@ export default function AyarlarPage() {
       const handler = (e: Event) => apply((e as CustomEvent<string>).detail);
       window.addEventListener("exm:tab", handler);
       load();
+      loadSecurity();
       return () => window.removeEventListener("exm:tab", handler);
     }
     load();
+    loadSecurity();
   }, []);
+
+  async function loadSecurity() {
+    const [sRes, eRes, ssRes] = await Promise.all([
+      authFetch("/api/manufacturer/settings"),
+      authFetch("/api/manufacturer/security/events?limit=60&days=30"),
+      authFetch("/api/manufacturer/auth/sessions"),
+    ]);
+    if (sRes.ok) {
+      const sd = await sRes.json();
+      setSecSettings(sd.effective || null);
+      setSecDefinitions(sd.definitions || []);
+    }
+    if (eRes.ok) {
+      const ed = await eRes.json();
+      setSecEvents(ed.events || []);
+      setSecSummary(ed.summary || null);
+    }
+    if (ssRes.ok) {
+      const sd = await ssRes.json();
+      setSessions(sd.sessions || []);
+    }
+  }
+
+  async function saveSecuritySettings(e: React.FormEvent) {
+    e.preventDefault();
+    if (!secSettings) return;
+    setSecSaving(true);
+    const res = await authFetch("/api/manufacturer/settings", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ updates: secSettings }),
+    });
+    setSecSaving(false);
+    if (res.ok) {
+      const d = await res.json();
+      setSecSettings(d.effective || secSettings);
+      setToast({ type: "success", text: "Güvenlik ayarları güncellendi." });
+      loadSecurity();
+    } else {
+      const d = await res.json().catch(() => ({}));
+      setToast({ type: "error", text: d.error || "Ayarlar kaydedilemedi." });
+    }
+  }
+
+  async function revokeSessions(scope: "single" | "others" | "all", id?: string) {
+    const res = await authFetch("/api/manufacturer/auth/sessions", {
+      method: "DELETE",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(scope === "single" ? { id } : scope === "others" ? { others: true } : { all: true }),
+    });
+    if (res.ok) {
+      const d = await res.json();
+      if (d.signedOut) {
+        window.location.href = "/giris";
+        return;
+      }
+      setToast({ type: "success", text: `${d.revoked} oturum kapatıldı.` });
+      loadSecurity();
+    } else {
+      const d = await res.json().catch(() => ({}));
+      setToast({ type: "error", text: d.error || "Oturum kapatılamadı." });
+    }
+  }
+
+  async function createInvite(e: React.FormEvent) {
+    e.preventDefault();
+    setInviteLink(null);
+    const res = await authFetch("/api/manufacturer/organization/invitations", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(inviteForm),
+    });
+    const d = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      setToast({ type: "error", text: d.error || "Davet oluşturulamadı." });
+      return;
+    }
+    const link = `${window.location.origin}${d.invitePath}`;
+    setInviteLink(link);
+    setInviteEmail(d.email || inviteForm.email);
+    setToast({ type: "success", text: "Davet oluşturuldu. Bağlantı yalnızca bir kez gösterilir." });
+    load();
+  }
+
+  async function cancelInvite(id: string) {
+    const res = await authFetch("/api/manufacturer/organization/invitations", {
+      method: "DELETE",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id }),
+    });
+    if (res.ok) {
+      setToast({ type: "success", text: "Davet iptal edildi." });
+      load();
+    } else {
+      const d = await res.json().catch(() => ({}));
+      setToast({ type: "error", text: d.error || "Davet iptal edilemedi." });
+    }
+  }
 
   async function createUser(e: React.FormEvent) {
     e.preventDefault();
@@ -196,6 +314,7 @@ export default function AyarlarPage() {
           ["kullanicilar", `Kullanıcılar & Roller (${members.length})`, Users],
           ["raporlar", "Raporlama & CSV (15)", FileSpreadsheet],
           ["entegrasyon", "EXIMERA CORE API", Webhook],
+          ["guvenlik", `Güvenlik & Oturumlar${secSummary && secSummary.criticalLast24h > 0 ? ` (${secSummary.criticalLast24h})` : ""}`, ShieldCheck],
           ["veritabani", "Veritabanı, Yedek & Audit Log", Database],
         ].map(([k, lbl, Icon]) => {
           const Ic = Icon as React.ComponentType<{ className?: string }>;
@@ -220,9 +339,14 @@ export default function AyarlarPage() {
             title="Organizasyon Kullanıcıları"
             subtitle="Her API aksiyonu backend seviyesinde session organizasyon ID ve rol yetkisine göre doğrulanır."
             headerRight={
-              <button type="button" onClick={() => setOpenUser(true)} className={BTN_PRIMARY}>
-                <Plus className="h-3.5 w-3.5" />Yeni Kullanıcı Ekle
-              </button>
+              <div className="flex flex-wrap gap-2">
+                <button type="button" onClick={() => { setOpenInvite(true); setInviteLink(null); }} className={BTN_NAVY}>
+                  <KeyRound className="h-3.5 w-3.5" />Davet Bağlantısı
+                </button>
+                <button type="button" onClick={() => setOpenUser(true)} className={BTN_PRIMARY}>
+                  <Plus className="h-3.5 w-3.5" />Yeni Kullanıcı Ekle
+                </button>
+              </div>
             }
             noPad
           >
@@ -262,6 +386,28 @@ export default function AyarlarPage() {
               </table>
             </div>
           </Card>
+
+          {pendingInvites.length > 0 && (
+            <Card
+              title={`Bekleyen Davetler (${pendingInvites.length})`}
+              subtitle="Tek kullanımlık bağlantılar · 72 saat geçerlilik · kabul edildiğinde otomatik üyelik"
+              noPad
+            >
+              <div className="divide-y divide-slate-100">
+                {pendingInvites.map((inv) => (
+                  <div key={inv.id} className="flex flex-wrap items-center justify-between gap-2 px-5 py-3 text-xs">
+                    <div>
+                      <div className="font-semibold text-[#0B1F3A]">{inv.fullName} <span className="font-normal text-[#526071]">· {inv.email}</span></div>
+                      <div className="text-[10px] text-[#526071]">{inv.roleNameTr} · davet eden {inv.invitedBy} · bitiş {formatDateTr(inv.expiresAt)}</div>
+                    </div>
+                    <button type="button" onClick={() => cancelInvite(inv.id)} className="rounded border border-red-200 px-2 py-1 text-[10px] font-bold text-red-700 cursor-pointer">
+                      İptal Et
+                    </button>
+                  </div>
+                ))}
+              </div>
+            </Card>
+          )}
 
           <Card title="9 Kurumsal Üretici Rolü Özeti">
             <div className="grid gap-3 sm:grid-cols-2 md:grid-cols-3 text-xs">
@@ -392,6 +538,140 @@ export default function AyarlarPage() {
         </div>
       )}
 
+      {tab === "guvenlik" && (
+        <div className="space-y-5">
+          <div className="grid gap-5 md:grid-cols-2">
+            <Card
+              title="Oturum, Parola & Kilit Politikası"
+              subtitle="system_settings · organizasyon bazlı override (global varsayılanın üzerine yazar)"
+              headerRight={<ShieldCheck className="h-4 w-4 text-[#00A86B]" />}
+            >
+              {!secSettings ? (
+                <p className="text-xs text-[#526071]">Ayarlar yüklenemedi veya yetkiniz yok.</p>
+              ) : (
+                <form onSubmit={saveSecuritySettings} className="space-y-3">
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    {secDefinitions
+                      .filter((d) => d.type !== "boolean")
+                      .map((d) => (
+                        <div key={d.key}>
+                          <label className={LABEL_CLS}>
+                            {d.label} {d.unit ? <span className="text-[#526071]">({d.unit})</span> : null}
+                          </label>
+                          <input
+                            type="number"
+                            min={d.min}
+                            max={d.max}
+                            className={INPUT_CLS}
+                            value={Number(secSettings[d.key] ?? 0)}
+                            onChange={(e) =>
+                              setSecSettings({ ...secSettings, [d.key]: Number(e.target.value) })
+                            }
+                          />
+                          <p className="mt-1 text-[10px] leading-snug text-[#526071]">{d.description}</p>
+                        </div>
+                      ))}
+                  </div>
+                  {secDefinitions
+                    .filter((d) => d.type === "boolean")
+                    .map((d) => (
+                      <label key={d.key} className="flex items-start gap-2 rounded-lg bg-[#F5F7FA] p-3 text-xs text-[#0B1F3A]">
+                        <input
+                          type="checkbox"
+                          className="mt-0.5 h-4 w-4 accent-[#1F5EFF]"
+                          checked={Boolean(secSettings[d.key])}
+                          onChange={(e) => setSecSettings({ ...secSettings, [d.key]: e.target.checked })}
+                        />
+                        <span>
+                          <strong>{d.label}</strong>
+                          <span className="block text-[10px] text-[#526071]">{d.description}</span>
+                        </span>
+                      </label>
+                    ))}
+                  <div className="flex justify-end pt-1">
+                    <button type="submit" disabled={secSaving} className={BTN_PRIMARY}>
+                      <ShieldCheck className="h-3.5 w-3.5" />
+                      {secSaving ? "Kaydediliyor…" : "Ayarları Kaydet"}
+                    </button>
+                  </div>
+                </form>
+              )}
+            </Card>
+
+            <Card
+              title="Aktif Oturumlar"
+              subtitle="Cihaz bazlı oturum takibi · şüpheli oturumları anında sonlandırın"
+              headerRight={
+                <button type="button" onClick={() => revokeSessions("others")} className={BTN_SECONDARY}>
+                  <KeyRound className="h-3.5 w-3.5" />Diğerlerini Kapat
+                </button>
+              }
+            >
+              <div className="space-y-2">
+                {sessions.length === 0 && <p className="text-xs text-[#526071]">Aktif oturum bulunamadı.</p>}
+                {sessions.map((ss) => (
+                  <div key={ss.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-200 p-2.5 text-xs">
+                    <div>
+                      <div className="font-semibold text-[#0B1F3A]">
+                        {ss.clientLabel} {ss.isCurrent && <span className="ml-1 rounded bg-[#00A86B]/10 px-1.5 py-0.5 text-[10px] font-bold text-[#007A4D]">BU OTURUM</span>}
+                      </div>
+                      <div className="text-[10px] text-[#526071]">
+                        {ss.ipAddress || "IP yok"} · {formatDateTr(ss.createdAt)} · bitiş {formatDateTr(ss.expiresAt)}
+                      </div>
+                    </div>
+                    <button type="button" onClick={() => revokeSessions("single", ss.id)} className="rounded border border-red-200 px-2 py-1 text-[10px] font-bold text-red-700 cursor-pointer">
+                      Kapat
+                    </button>
+                  </div>
+                ))}
+              </div>
+              <button type="button" onClick={() => revokeSessions("all")} className="mt-3 inline-flex items-center gap-1.5 text-[11px] font-bold text-red-700 cursor-pointer">
+                <Lock className="h-3.5 w-3.5" />Tüm oturumları kapat ve çıkış yap
+              </button>
+            </Card>
+          </div>
+
+          <Card
+            title="Güvenlik Olayları (security_events)"
+            subtitle={`Son 30 gün · ${secSummary?.total ?? 0} olay · son 24 saat ${secSummary?.last24h ?? 0} · kritik ${secSummary?.criticalLast24h ?? 0}`}
+            headerRight={<ShieldAlert className="h-4 w-4 text-[#1F5EFF]" />}
+            noPad
+          >
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-xs">
+                <thead className="border-b border-slate-100 bg-[#F5F7FA] text-[11px] uppercase tracking-wider text-[#526071]">
+                  <tr>
+                    <th className="px-5 py-2.5">Tarih</th>
+                    <th className="px-4 py-2.5">Olay</th>
+                    <th className="px-4 py-2.5">Kullanıcı / IP</th>
+                    <th className="px-4 py-2.5">Detay</th>
+                    <th className="px-5 py-2.5">Seviye</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {secEvents.length === 0 && (
+                    <tr><td colSpan={5} className="px-5 py-4 text-center text-[#526071]">Kayıt yok.</td></tr>
+                  )}
+                  {secEvents.map((ev) => (
+                    <tr key={ev.id}>
+                      <td className="px-5 py-2.5 tabular-nums text-[#526071]">{formatDateTr(ev.createdAt)}</td>
+                      <td className="px-4 py-2.5 font-mono font-bold text-[#0B1F3A]">{ev.eventType}</td>
+                      <td className="px-4 py-2.5">{ev.email || "anonim"} <span className="text-[#526071]">· {ev.ipAddress || "-"}</span></td>
+                      <td className="max-w-[260px] truncate px-4 py-2.5 font-mono text-[10px] text-[#526071]">{JSON.stringify(ev.details)}</td>
+                      <td className="px-5 py-2.5">
+                        <span className={`rounded px-2 py-0.5 text-[10px] font-bold uppercase ${ev.severity === "critical" ? "bg-red-100 text-red-700" : ev.severity === "warning" ? "bg-amber-100 text-amber-800" : "bg-slate-100 text-slate-600"}`}>
+                          {ev.severity}
+                        </span>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </Card>
+        </div>
+      )}
+
       {tab === "veritabani" && (
         <div className="space-y-5">
           <div className="grid gap-5 md:grid-cols-2">
@@ -475,6 +755,34 @@ export default function AyarlarPage() {
         </div>
       )}
 
+      <Modal open={openInvite} onClose={() => setOpenInvite(false)} title="Davet Bağlantısı Oluştur">
+        <form onSubmit={createInvite} className="space-y-3">
+          <div><label className={LABEL_CLS}>Ad Soyad *</label><input required minLength={3} className={INPUT_CLS} value={inviteForm.fullName} onChange={(e) => setInviteForm({ ...inviteForm, fullName: e.target.value })} /></div>
+          <div><label className={LABEL_CLS}>Kurumsal E-Posta *</label><input type="email" required className={INPUT_CLS} value={inviteForm.email} onChange={(e) => setInviteForm({ ...inviteForm, email: e.target.value })} /></div>
+          <div>
+            <label className={LABEL_CLS}>Rol (RBAC) *</label>
+            <select className={INPUT_CLS} value={inviteForm.roleCode} onChange={(e) => setInviteForm({ ...inviteForm, roleCode: e.target.value })}>
+              {roles.map((r) => <option key={r.code} value={r.code}>{r.nameTr}</option>)}
+            </select>
+          </div>
+          <div><label className={LABEL_CLS}>Not</label><input maxLength={200} className={INPUT_CLS} value={inviteForm.note} onChange={(e) => setInviteForm({ ...inviteForm, note: e.target.value })} /></div>
+          <p className="rounded-lg bg-[#F5F7FA] p-2.5 text-[11px] text-[#526071]">
+            Davet bağlantısı tek kullanımlıktır, 72 saat geçerlidir ve e-posta gönderimi yapılmaz — bağlantıyı güvenli bir kanaldan iletin.
+          </p>
+          {inviteLink && (
+            <div className="rounded-lg border border-[#00A86B]/40 bg-[#00A86B]/5 p-2.5">
+              <div className="text-[10px] font-bold uppercase text-[#007A4D]">Tek kullanımlık bağlantı · {inviteEmail}</div>
+              <div className="mt-1 break-all font-mono text-[10px] text-[#0B1F3A]">{inviteLink}</div>
+              <button type="button" onClick={() => navigator.clipboard?.writeText(inviteLink)} className="mt-1.5 text-[10px] font-bold text-[#1F5EFF] cursor-pointer">Bağlantıyı kopyala</button>
+            </div>
+          )}
+          <div className="flex justify-end gap-2 pt-2">
+            <button type="button" onClick={() => setOpenInvite(false)} className={BTN_SECONDARY}>Kapat</button>
+            <button type="submit" className={BTN_PRIMARY}>Davet Oluştur</button>
+          </div>
+        </form>
+      </Modal>
+
       <Modal open={openUser} onClose={() => setOpenUser(false)} title="Yeni Firma Kullanıcısı Ekle">
         <form onSubmit={createUser} className="space-y-3">
           <div><label className={LABEL_CLS}>Ad Soyad *</label><input required className={INPUT_CLS} value={userForm.fullName} onChange={(e) => setUserForm({ ...userForm, fullName: e.target.value })} /></div>
@@ -486,7 +794,7 @@ export default function AyarlarPage() {
               {roles.map((r) => <option key={r.code} value={r.code}>{r.nameTr}</option>)}
             </select>
           </div>
-          <div><label className={LABEL_CLS}>Geçici Parola (En az 8 karakter) *</label><input type="password" required minLength={8} className={INPUT_CLS} value={userForm.password} onChange={(e) => setUserForm({ ...userForm, password: e.target.value })} /></div>
+          <div><label className={LABEL_CLS}>Geçici Parola (Politika: en az 10 karakter, büyük/küçük harf + rakam) *</label><input type="password" required minLength={10} className={INPUT_CLS} value={userForm.password} onChange={(e) => setUserForm({ ...userForm, password: e.target.value })} /></div>
           <div className="flex justify-end gap-2 pt-2">
             <button type="button" onClick={() => setOpenUser(false)} className={BTN_SECONDARY}>İptal</button>
             <button type="submit" className={BTN_PRIMARY}>Kullanıcı Oluştur</button>
