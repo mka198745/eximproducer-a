@@ -9,6 +9,8 @@ import {
   orderDocuments,
   packagingPlans,
   paymentMilestones,
+  performanceCriteria,
+  performanceScores,
   productionDelays,
   productionUpdates,
   products,
@@ -130,6 +132,39 @@ export async function GET(
       ["Başlık", "Kategori", "Kapsam", "Belge No", "Kurum", "Geçerlilik", "Kalan Gün", "Versiyon", "Durum"],
       rows.map((r) => [r.title, r.categoryNameTr, r.scope, r.documentNo, r.issuer, r.expiryDate, daysUntil(r.expiryDate) ?? "Süresiz", `v${r.currentVersion}`, r.status])
     );
+  } else if (type === "performans" || type === "performans-skoru") {
+    const [criteria, scores] = await Promise.all([
+      db.select().from(performanceCriteria).orderBy(performanceCriteria.orderNo),
+      db.select().from(performanceScores).where(eq(performanceScores.organizationId, orgId)),
+    ]);
+    const scoreMap = new Map(scores.map((s) => [s.criterionCode, s]));
+    let weighted = 0;
+    let weightWithData = 0;
+    const rows = criteria.map((c) => {
+      const sc = scoreMap.get(c.code);
+      // Bölüm 22: yeterli veri yoksa varsayımsal puan üretilmez.
+      const hasData = Boolean(sc && sc.score !== null && sc.sampleSize > 0);
+      const score = hasData ? Number(sc!.score) : null;
+      if (hasData && score !== null) {
+        weighted += (score * c.weight) / 100;
+        weightWithData += c.weight;
+      }
+      return [
+        c.code,
+        c.nameTr,
+        c.weight,
+        score === null ? "Veri Yok" : score,
+        sc?.sampleSize ?? 0,
+        sc?.period ?? "-",
+        sc?.note ?? "",
+      ];
+    });
+    const totalScore = weightWithData > 0 ? Math.round(weighted * 10) / 10 : "Veri Yok";
+    csv = toCsv(
+      ["Kriter Kodu", "Kriter", "Ağırlık (%)", "Puan", "Örneklem", "Dönem", "Not"],
+      [...rows, ["TOPLAM", "Ağırlıklı Performans Skoru", 100, totalScore, "", "", weightWithData > 0 ? `Veri kapsamı: %${weightWithData}` : "Yeterli veri yok"]]
+    );
+    fileSlug = "performans-skoru";
   } else if (type === "hakedis") {
     if (!hasPermission(auth.permissions, "finance:read")) {
       return NextResponse.json({ error: "Finans raporu indirme yetkiniz yok." }, { status: 403 });

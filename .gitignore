@@ -15,3 +15,7 @@ next-env.d.ts
 .arena/
 .logs/
 storage/manufacturer/**/uploads/
+
+# Yedekler ve standalone çıktısı
+backups/
+.next/standalone/

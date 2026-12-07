@@ -144,3 +144,28 @@ bayat bir localStorage token'ı geçerli çerezi maskeleyemez.
   tam sayfa gezinme sınırlı olabilir.
 - `X-Frame-Options` kaldırıldı; iframe politikası `Content-Security-Policy: frame-ancestors` ile
   yalnızca kendi origin + önizleme alan adlarına izin verecek şekilde tanımlandı.
+
+---
+
+## Faz durumu ve operasyon komutları
+
+Master prompt'un fazlarına göre ayrıntılı denetim: **[docs/FAZ-DURUM-RAPORU.md](docs/FAZ-DURUM-RAPORU.md)**
+Passenger/CloudLinux dağıtımı: **[docs/DEPLOYMENT-PASSENGER.md](docs/DEPLOYMENT-PASSENGER.md)**
+
+```bash
+npm run test:security     # Bölüm 30 güvenlik testleri (19 senaryo, canlı sunucuya karşı)
+npm run backup            # pg_dump + storage + manifest → backups/<UTC>/
+npm run restore -- backups/20261207T131004Z --yes
+npm run build:standalone  # .next/standalone/server.js (Passenger startup dosyası)
+```
+
+Yeni uçlar:
+
+| Uç | İşlev |
+| --- | --- |
+| `GET /api/manufacturer/capacity` | Fabrika/hat kapasitesi, doluluk, sipariş yükü, uyarılar, değişiklik geçmişi |
+| `POST /api/manufacturer/capacity` | `update_capacity` — kapasite revizyonu + `production_capacity_history` + audit |
+| `GET /api/manufacturer/reports/performans` | Ağırlıklı performans skor kartı CSV (veri yoksa puan üretmez) |
+
+Güvenlik: `/api/*` üzerindeki yazma istekleri same-origin doğrulamasından geçer
+(`Origin` ↔ `Host`, `Sec-Fetch-Site`); imzalı EXIMERA CORE çağrıları HMAC başlığıyla muaftır.
