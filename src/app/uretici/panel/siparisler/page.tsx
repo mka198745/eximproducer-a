@@ -16,6 +16,8 @@ import {
   ToastBanner,
 } from "@/components/ui/PortalPrimitives";
 import { formatCurrency, formatDateTr, formatNumber } from "@/lib/manufacturer-db/adapter";
+import { authFetch } from "@/lib/client-auth";
+import { AuthDownloadLink } from "@/components/ui/AuthDownloadLink";
 
 interface OrderItem {
   id: string;
@@ -63,7 +65,7 @@ export default function SiparislerPage() {
 
   async function load() {
     setLoading(true);
-    const res = await fetch("/api/manufacturer/orders");
+    const res = await authFetch("/api/manufacturer/orders");
     if (res.ok) {
       const d = await res.json();
       setOrders(d.orders || []);
@@ -79,7 +81,7 @@ export default function SiparislerPage() {
   async function submitAction(e: React.FormEvent) {
     e.preventDefault();
     if (!actionOrder) return;
-    const res = await fetch("/api/manufacturer/orders", {
+    const res = await authFetch("/api/manufacturer/orders", {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ orderId: actionOrder.id, ...actionForm }),
@@ -103,9 +105,9 @@ export default function SiparislerPage() {
         title="Siparişlerim (EXM-PO)"
         subtitle="EXIMERA merkezi tarafından atanmış satın alma siparişleri, kilitli ürün spesifikasyonları ve termin teyidi"
         actions={
-          <a href="/api/manufacturer/reports/siparisler" className={BTN_SECONDARY}>
+          <AuthDownloadLink href="/api/manufacturer/reports/siparisler" className={BTN_SECONDARY}>
             <Download className="h-3.5 w-3.5" />CSV Rapor
-          </a>
+          </AuthDownloadLink>
         }
       />
 

@@ -5,6 +5,7 @@ import Link from "next/link";
 import { Bell, CheckCheck, ExternalLink } from "lucide-react";
 import { BTN_SECONDARY, Card, LoadingPanel, PageHeader } from "@/components/ui/PortalPrimitives";
 import { formatDateTr } from "@/lib/manufacturer-db/adapter";
+import { authFetch } from "@/lib/client-auth";
 
 interface Notif {
   id: string;
@@ -22,7 +23,7 @@ export default function BildirimlerPage() {
 
   async function load() {
     setLoading(true);
-    const res = await fetch("/api/manufacturer/notifications");
+    const res = await authFetch("/api/manufacturer/notifications");
     if (res.ok) {
       const d = await res.json();
       setItems(d.notifications || []);
@@ -35,7 +36,7 @@ export default function BildirimlerPage() {
   }, []);
 
   async function markAll() {
-    await fetch("/api/manufacturer/notifications", {
+    await authFetch("/api/manufacturer/notifications", {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ markAll: true }),
@@ -44,7 +45,7 @@ export default function BildirimlerPage() {
   }
 
   async function markOne(id: string) {
-    await fetch("/api/manufacturer/notifications", {
+    await authFetch("/api/manufacturer/notifications", {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ id }),

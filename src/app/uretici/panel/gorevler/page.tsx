@@ -14,6 +14,7 @@ import {
   StatusBadge,
   ToastBanner,
 } from "@/components/ui/PortalPrimitives";
+import { authFetch } from "@/lib/client-auth";
 
 interface TaskItem {
   id: string;
@@ -68,7 +69,7 @@ export default function GorevlerPage() {
 
   async function load() {
     setLoading(true);
-    const res = await fetch("/api/manufacturer/tasks");
+    const res = await authFetch("/api/manufacturer/tasks");
     if (res.ok) {
       const d = await res.json();
       setTasks(d.tasks || []);
@@ -96,7 +97,7 @@ export default function GorevlerPage() {
   }, []);
 
   async function setTaskStatus(id: string, status: string) {
-    const res = await fetch("/api/manufacturer/tasks", {
+    const res = await authFetch("/api/manufacturer/tasks", {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ id, status }),
@@ -106,7 +107,7 @@ export default function GorevlerPage() {
 
   async function createTask(e: React.FormEvent) {
     e.preventDefault();
-    const res = await fetch("/api/manufacturer/tasks", {
+    const res = await authFetch("/api/manufacturer/tasks", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ type: "task", ...taskForm }),
@@ -121,7 +122,7 @@ export default function GorevlerPage() {
 
   async function createConv(e: React.FormEvent) {
     e.preventDefault();
-    const res = await fetch("/api/manufacturer/tasks", {
+    const res = await authFetch("/api/manufacturer/tasks", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ type: "conversation", ...convForm }),
@@ -140,7 +141,7 @@ export default function GorevlerPage() {
   async function sendReply(e: React.FormEvent) {
     e.preventDefault();
     if (!replyText.trim() || !activeConvId) return;
-    const res = await fetch("/api/manufacturer/tasks", {
+    const res = await authFetch("/api/manufacturer/tasks", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ type: "message", conversationId: activeConvId, body: replyText }),

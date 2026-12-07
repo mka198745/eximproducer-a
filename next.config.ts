@@ -12,7 +12,14 @@ const nextConfig: NextConfig = {
         source: "/(.*)",
         headers: [
           { key: "X-Content-Type-Options", value: "nosniff" },
-          { key: "X-Frame-Options", value: "SAMEORIGIN" },
+          // The portal is legitimately embedded (Arena preview / partner
+          // panels). X-Frame-Options would block that outright, so framing is
+          // governed by CSP frame-ancestors instead: self + preview hosts.
+          {
+            key: "Content-Security-Policy",
+            value:
+              "frame-ancestors 'self' https://*.e2b.app https://e2b.app https://*.arena.ai https://arena.ai http://localhost:* http://127.0.0.1:*",
+          },
           { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
           { key: "X-XSS-Protection", value: "1; mode=block" },
           {

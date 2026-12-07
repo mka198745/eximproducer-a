@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { ArrowLeft, ArrowRight, CheckCircle2, ShieldCheck } from "lucide-react";
 import { BrandMark } from "@/components/ui/BrandMark";
 import { BTN_PRIMARY, BTN_SECONDARY, INPUT_CLS, LABEL_CLS } from "@/components/ui/PortalPrimitives";
+import { authFetch, requestHandoffUrl, saveSessionToken } from "@/lib/client-auth";
 
 const STEPS = [
   "1. Yetkili & Hesap",
@@ -71,7 +72,7 @@ export default function UreticiKayitPage() {
     setError(null);
     setLoading(true);
     try {
-      const res = await fetch("/api/manufacturer/auth/register", {
+      const res = await authFetch("/api/manufacturer/auth/register", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -96,6 +97,16 @@ export default function UreticiKayitPage() {
         setError(data.error || "Başvuru oluşturulamadı.");
         return;
       }
+      if (typeof data.token === "string") saveSessionToken(data.token);
+
+      if (window.top !== window.self) {
+        const handoffUrl = await requestHandoffUrl("/uretici/panel/firma");
+        if (handoffUrl) {
+          window.location.assign(handoffUrl);
+          return;
+        }
+      }
+
       router.push("/uretici/panel/firma");
       router.refresh();
     } catch {

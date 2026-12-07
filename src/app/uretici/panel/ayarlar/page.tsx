@@ -26,6 +26,8 @@ import {
   ToastBanner,
 } from "@/components/ui/PortalPrimitives";
 import { formatDateTr } from "@/lib/manufacturer-db/adapter";
+import { authFetch } from "@/lib/client-auth";
+import { AuthDownloadLink } from "@/components/ui/AuthDownloadLink";
 
 const REPORT_LIST = [
   { type: "urunler", title: "Ürün Kataloğu Raporu", desc: "HS/GTİP, MOQ, kapasite ve versiyonlar" },
@@ -69,8 +71,8 @@ export default function AyarlarPage() {
   async function load() {
     setLoading(true);
     const [uRes, iRes] = await Promise.all([
-      fetch("/api/manufacturer/organization/users"),
-      fetch("/api/manufacturer/integration"),
+      authFetch("/api/manufacturer/organization/users"),
+      authFetch("/api/manufacturer/integration"),
     ]);
     if (uRes.status === 403 && iRes.status === 403) {
       setForbidden(true);
@@ -108,7 +110,7 @@ export default function AyarlarPage() {
 
   async function createUser(e: React.FormEvent) {
     e.preventDefault();
-    const res = await fetch("/api/manufacturer/organization/users", {
+    const res = await authFetch("/api/manufacturer/organization/users", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(userForm),
@@ -125,7 +127,7 @@ export default function AyarlarPage() {
   }
 
   async function changeRole(membershipId: string, roleCode: string) {
-    const res = await fetch("/api/manufacturer/organization/users", {
+    const res = await authFetch("/api/manufacturer/organization/users", {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ membershipId, roleCode }),
@@ -137,7 +139,7 @@ export default function AyarlarPage() {
   }
 
   async function simulateCoreSync(reuseKey?: string) {
-    const res = await fetch("/api/manufacturer/integration", {
+    const res = await authFetch("/api/manufacturer/integration", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ action: "simulate_core_sync", ...(reuseKey ? { idempotencyKey: reuseKey } : {}) }),
@@ -156,7 +158,7 @@ export default function AyarlarPage() {
   }
 
   async function retryEvent(eventId: string) {
-    const res = await fetch("/api/manufacturer/integration", {
+    const res = await authFetch("/api/manufacturer/integration", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ action: "retry_event", eventId }),
@@ -285,12 +287,12 @@ export default function AyarlarPage() {
                 <div className="text-xs font-bold text-[#0B1F3A] truncate">{r.title}</div>
                 <div className="mt-0.5 text-[11px] text-[#526071] truncate">{r.desc}</div>
               </div>
-              <a
+              <AuthDownloadLink
                 href={`/api/manufacturer/reports/${r.type}`}
                 className="shrink-0 inline-flex items-center gap-1 rounded-lg bg-[#EBF2FF] px-2.5 py-1.5 text-[11px] font-semibold text-[#1749CC] hover:bg-[#1F5EFF] hover:text-white transition"
               >
                 <Download className="h-3.5 w-3.5" />CSV
-              </a>
+              </AuthDownloadLink>
             </div>
           ))}
         </div>
@@ -397,9 +399,9 @@ export default function AyarlarPage() {
               title="Taşınabilir Veritabanı & Yedekleme"
               subtitle="PostgreSQL (aktif sandbox) · SQLite (data/eximera-manufacturer.db WAL) · MySQL 8 uyumlu Drizzle şeması"
               headerRight={
-                <a href="/api/manufacturer/integration?export=backup" className={BTN_NAVY}>
+                <AuthDownloadLink href="/api/manufacturer/integration?export=backup" className={BTN_NAVY}>
                   <Download className="h-3.5 w-3.5" />JSON Yedek İndir
-                </a>
+                </AuthDownloadLink>
               }
             >
               <div className="space-y-2.5 text-xs text-[#526071]">

@@ -15,6 +15,8 @@ import {
   StatusBadge,
   ToastBanner,
 } from "@/components/ui/PortalPrimitives";
+import { authFetch } from "@/lib/client-auth";
+import { AuthDownloadLink } from "@/components/ui/AuthDownloadLink";
 
 interface DocItem {
   id: string;
@@ -66,7 +68,7 @@ export default function BelgelerPage() {
 
   async function load() {
     setLoading(true);
-    const res = await fetch("/api/manufacturer/documents");
+    const res = await authFetch("/api/manufacturer/documents");
     if (res.ok) {
       const d = await res.json();
       setDocs(d.documents || []);
@@ -102,7 +104,7 @@ export default function BelgelerPage() {
     }
     if (fileObj) fd.append("file", fileObj);
 
-    const res = await fetch("/api/manufacturer/documents", { method: "POST", body: fd });
+    const res = await authFetch("/api/manufacturer/documents", { method: "POST", body: fd });
     const out = await res.json();
     if (res.ok) {
       setOpenUpload(false);
@@ -121,7 +123,7 @@ export default function BelgelerPage() {
   }
 
   async function requestRenewal(id: string) {
-    const res = await fetch("/api/manufacturer/documents", {
+    const res = await authFetch("/api/manufacturer/documents", {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ id, renewalRequested: true, note: "Yenileme süreci başlatıldı." }),
@@ -144,10 +146,10 @@ export default function BelgelerPage() {
         subtitle="Yasal belgeler, ISO/sektörel sertifikalar, 60/30 gün otomatik geçerlilik takibi ve versiyon geçmişi"
         actions={
           <>
-            <a href="/api/manufacturer/reports/sertifikalar" className={BTN_SECONDARY}>
+            <AuthDownloadLink href="/api/manufacturer/reports/sertifikalar" className={BTN_SECONDARY}>
               <Download className="h-3.5 w-3.5" />
               CSV Dışa Aktar
-            </a>
+            </AuthDownloadLink>
             <button
               type="button"
               onClick={() => {
@@ -262,12 +264,12 @@ export default function BelgelerPage() {
                   </td>
                   <td className="px-5 py-3.5 text-right space-x-1.5 whitespace-nowrap">
                     {d.fileId && (
-                      <a
+                      <AuthDownloadLink
                         href={`/api/manufacturer/documents/${d.fileId}/download`}
                         className="inline-flex items-center gap-1 rounded-md border border-slate-200 px-2 py-1 text-[11px] font-semibold text-[#0B1F3A] hover:bg-slate-100"
                       >
                         <Download className="h-3 w-3" />İndir
-                      </a>
+                      </AuthDownloadLink>
                     )}
                     <button
                       type="button"

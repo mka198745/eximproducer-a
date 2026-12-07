@@ -14,6 +14,8 @@ import {
   StatusBadge,
   ToastBanner,
 } from "@/components/ui/PortalPrimitives";
+import { authFetch } from "@/lib/client-auth";
+import { AuthDownloadLink } from "@/components/ui/AuthDownloadLink";
 
 interface OrderDoc {
   id: string;
@@ -69,7 +71,7 @@ export default function EvraklarPage() {
 
   async function load() {
     setLoading(true);
-    const res = await fetch("/api/manufacturer/orders");
+    const res = await authFetch("/api/manufacturer/orders");
     if (res.ok) {
       const d = await res.json();
       setDocs(d.orderDocuments || []);
@@ -100,7 +102,7 @@ export default function EvraklarPage() {
     fd.append("documentDate", form.documentDate);
     if (fileObj) fd.append("file", fileObj);
 
-    const res = await fetch("/api/manufacturer/orders", { method: "POST", body: fd });
+    const res = await authFetch("/api/manufacturer/orders", { method: "POST", body: fd });
     const out = await res.json();
     if (res.ok) {
       setUploadTarget(null);
@@ -117,7 +119,7 @@ export default function EvraklarPage() {
   }
 
   async function verifyOcr(doc: OrderDoc) {
-    const res = await fetch("/api/manufacturer/orders", {
+    const res = await authFetch("/api/manufacturer/orders", {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ type: "verify_ocr", docId: doc.id, documentNo: doc.documentNo }),
@@ -142,9 +144,9 @@ export default function EvraklarPage() {
         subtitle="Sipariş bazında zorunlu ihracat belgeleri, versiyon koruması ve insan doğrulamalı OCR ön kontrolü"
         actions={
           <>
-            <a href="/api/manufacturer/reports/evraklar" className={BTN_SECONDARY}>
+            <AuthDownloadLink href="/api/manufacturer/reports/evraklar" className={BTN_SECONDARY}>
               <Download className="h-3.5 w-3.5" />CSV Rapor
-            </a>
+            </AuthDownloadLink>
             <button type="button" onClick={() => { setUploadTarget(null); setOpenNew(true); }} className={BTN_PRIMARY}>
               <Plus className="h-3.5 w-3.5" />Yeni Evrak Ekle
             </button>
@@ -239,9 +241,9 @@ export default function EvraklarPage() {
                   <td className="px-4 py-3.5"><StatusBadge status={d.status} size="xs" /></td>
                   <td className="px-5 py-3.5 text-right whitespace-nowrap space-x-1.5">
                     {d.fileId && (
-                      <a href={`/api/manufacturer/documents/${d.fileId}/download`} className="inline-flex items-center gap-1 rounded border border-slate-200 px-2 py-1 text-[11px] font-semibold text-[#0B1F3A] hover:bg-slate-100">
+                      <AuthDownloadLink href={`/api/manufacturer/documents/${d.fileId}/download`} className="inline-flex items-center gap-1 rounded border border-slate-200 px-2 py-1 text-[11px] font-semibold text-[#0B1F3A] hover:bg-slate-100">
                         <Download className="h-3 w-3" />
-                      </a>
+                      </AuthDownloadLink>
                     )}
                     <button
                       type="button"

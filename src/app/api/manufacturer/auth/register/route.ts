@@ -283,9 +283,17 @@ export async function POST(req: NextRequest) {
   });
 
   const res = NextResponse.json(
-    { ok: true, applicationNo: appNo, organizationCode: orgCode },
+    {
+      ok: true,
+      applicationNo: appNo,
+      organizationCode: orgCode,
+      // Header fallback for cookie-blocked contexts (same contract as /login).
+      token,
+      expiresAt: expiresAt.toISOString(),
+    },
     { status: 201 }
   );
   attachSessionCookie(res, token, expiresAt, req);
+  res.headers.set("Cache-Control", "no-store");
   return res;
 }

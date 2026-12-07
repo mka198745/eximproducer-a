@@ -14,6 +14,7 @@ import {
   X,
 } from "lucide-react";
 import { MarkdownLite } from "@/components/ui/PortalPrimitives";
+import { authFetch } from "@/lib/client-auth";
 
 interface ChatMessage {
   id: string;
@@ -83,7 +84,7 @@ export function AiAssistantDrawer({
     setMessages((prev) => [...prev, userMsg]);
     setLoading(true);
     try {
-      const res = await fetch("/api/manufacturer/intelligence", {
+      const res = await authFetch("/api/manufacturer/intelligence", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ prompt: trimmed, agentCode, conversationId }),
@@ -121,7 +122,7 @@ export function AiAssistantDrawer({
 
   async function triggerAction(actionType: string, payload?: Record<string, unknown>) {
     setActionNotice(null);
-    const res = await fetch("/api/manufacturer/intelligence", {
+    const res = await authFetch("/api/manufacturer/intelligence", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ action: actionType, agentCode, payload }),

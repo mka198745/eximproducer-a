@@ -14,6 +14,8 @@ import {
   StatusBadge,
   ToastBanner,
 } from "@/components/ui/PortalPrimitives";
+import { authFetch } from "@/lib/client-auth";
+import { AuthDownloadLink } from "@/components/ui/AuthDownloadLink";
 
 interface SampleItem {
   id: string;
@@ -60,7 +62,7 @@ export default function NumunelerPage() {
 
   async function load() {
     setLoading(true);
-    const res = await fetch("/api/manufacturer/samples");
+    const res = await authFetch("/api/manufacturer/samples");
     if (res.ok) {
       const d = await res.json();
       setSamples(d.samples || []);
@@ -77,7 +79,7 @@ export default function NumunelerPage() {
 
   async function createSample(e: React.FormEvent) {
     e.preventDefault();
-    const res = await fetch("/api/manufacturer/samples", {
+    const res = await authFetch("/api/manufacturer/samples", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(newForm),
@@ -95,7 +97,7 @@ export default function NumunelerPage() {
   async function updateSample(e: React.FormEvent) {
     e.preventDefault();
     if (!editItem) return;
-    const res = await fetch("/api/manufacturer/samples", {
+    const res = await authFetch("/api/manufacturer/samples", {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ id: editItem.id, ...editForm }),
@@ -126,9 +128,9 @@ export default function NumunelerPage() {
         subtitle="Seri üretim öncesi numune hazırlığı, kargo takip numarası, revizyon versiyonları ve teknik onay kapısı"
         actions={
           <>
-            <a href="/api/manufacturer/reports/numuneler" className={BTN_SECONDARY}>
+            <AuthDownloadLink href="/api/manufacturer/reports/numuneler" className={BTN_SECONDARY}>
               <Download className="h-3.5 w-3.5" />CSV Rapor
-            </a>
+            </AuthDownloadLink>
             <button type="button" onClick={() => setOpenNew(true)} className={BTN_PRIMARY}>
               <Plus className="h-3.5 w-3.5" />Yeni Numune Planla
             </button>

@@ -15,6 +15,7 @@ import {
   StatusBadge,
   ToastBanner,
 } from "@/components/ui/PortalPrimitives";
+import { authFetch } from "@/lib/client-auth";
 
 interface AuditRow {
   criterion: { id: string; orderNo: number; sectionTr: string; titleTr: string; descriptionTr: string; weight: number };
@@ -71,7 +72,7 @@ export default function DenetimPage() {
   async function load(auditId?: string) {
     setLoading(true);
     const qs = auditId ? `?auditId=${encodeURIComponent(auditId)}` : "";
-    const res = await fetch(`/api/manufacturer/audits${qs}`);
+    const res = await authFetch(`/api/manufacturer/audits${qs}`);
     if (res.ok) {
       const d = await res.json();
       setAudits(d.audits || []);
@@ -93,7 +94,7 @@ export default function DenetimPage() {
   async function saveResponse(e: React.FormEvent) {
     e.preventDefault();
     if (!editing?.response) return;
-    const res = await fetch("/api/manufacturer/audits", {
+    const res = await authFetch("/api/manufacturer/audits", {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -117,7 +118,7 @@ export default function DenetimPage() {
 
   async function createAudit(e: React.FormEvent) {
     e.preventDefault();
-    const res = await fetch("/api/manufacturer/audits", {
+    const res = await authFetch("/api/manufacturer/audits", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(newForm),

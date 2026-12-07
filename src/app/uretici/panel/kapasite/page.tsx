@@ -16,6 +16,8 @@ import {
   ToastBanner,
 } from "@/components/ui/PortalPrimitives";
 import { formatDateTr, formatNumber } from "@/lib/manufacturer-db/adapter";
+import { authFetch } from "@/lib/client-auth";
+import { AuthDownloadLink } from "@/components/ui/AuthDownloadLink";
 
 interface LineItem {
   id: string;
@@ -55,7 +57,7 @@ export default function KapasitePage() {
 
   async function load() {
     setLoading(true);
-    const res = await fetch("/api/manufacturer/factories");
+    const res = await authFetch("/api/manufacturer/factories");
     if (res.ok) {
       const d = await res.json();
       setLines(d.lines || []);
@@ -74,7 +76,7 @@ export default function KapasitePage() {
   async function saveCapacity(e: React.FormEvent) {
     e.preventDefault();
     if (!editLine) return;
-    const res = await fetch("/api/manufacturer/factories", {
+    const res = await authFetch("/api/manufacturer/factories", {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -111,10 +113,10 @@ export default function KapasitePage() {
         title="Üretim Kapasitem & What-If Planlama"
         subtitle="Toplam kurulu kapasite, aktif sipariş yükü, yeni RFQ etkisi simülasyonu ve tarihçeli kapasite yönetimi"
         actions={
-          <a href="/api/manufacturer/reports/kapasite" className={BTN_SECONDARY}>
+          <AuthDownloadLink href="/api/manufacturer/reports/kapasite" className={BTN_SECONDARY}>
             <Download className="h-3.5 w-3.5" />
             Kapasite Raporu (CSV)
-          </a>
+          </AuthDownloadLink>
         }
       />
 

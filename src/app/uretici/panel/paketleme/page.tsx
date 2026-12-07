@@ -16,6 +16,8 @@ import {
   ToastBanner,
 } from "@/components/ui/PortalPrimitives";
 import { formatNumber } from "@/lib/manufacturer-db/adapter";
+import { authFetch } from "@/lib/client-auth";
+import { AuthDownloadLink } from "@/components/ui/AuthDownloadLink";
 
 interface PkgPlan {
   id: string;
@@ -122,7 +124,7 @@ export default function PaketlemePage() {
 
   async function load() {
     setLoading(true);
-    const res = await fetch("/api/manufacturer/packaging");
+    const res = await authFetch("/api/manufacturer/packaging");
     if (res.ok) {
       const d = await res.json();
       setPlans(d.plans || []);
@@ -147,7 +149,7 @@ export default function PaketlemePage() {
   }, []);
 
   async function openLabel(planId: string, cartonNo = 1, palletNo = 1) {
-    const res = await fetch(`/api/manufacturer/packaging?labelFor=${encodeURIComponent(planId)}&cartonNo=${cartonNo}&palletNo=${palletNo}`);
+    const res = await authFetch(`/api/manufacturer/packaging?labelFor=${encodeURIComponent(planId)}&cartonNo=${cartonNo}&palletNo=${palletNo}`);
     if (res.ok) {
       setLabelPreview(await res.json());
     }
@@ -155,7 +157,7 @@ export default function PaketlemePage() {
 
   async function createPlan(e: React.FormEvent) {
     e.preventDefault();
-    const res = await fetch("/api/manufacturer/packaging", {
+    const res = await authFetch("/api/manufacturer/packaging", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ type: "packaging", ...pkgForm }),
@@ -171,7 +173,7 @@ export default function PaketlemePage() {
   }
 
   async function patchPlan(id: string, body: Record<string, unknown>) {
-    const res = await fetch("/api/manufacturer/packaging", {
+    const res = await authFetch("/api/manufacturer/packaging", {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ id, ...body }),
@@ -187,7 +189,7 @@ export default function PaketlemePage() {
 
   async function saveLoading(lp: LoadingPrep, nextChecklist?: { label: string; checked: boolean }[]) {
     const ed = sealEdits[lp.id] || { containerNo: lp.containerNo, sealNo: lp.sealNo };
-    const res = await fetch("/api/manufacturer/packaging", {
+    const res = await authFetch("/api/manufacturer/packaging", {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -221,9 +223,9 @@ export default function PaketlemePage() {
         subtitle="Otomatik CBM hesabı, yazdırılabilir QR/Barkod EXIMERA koli etiketleri ve fabrika yükleme hazırlığı"
         actions={
           <>
-            <a href="/api/manufacturer/reports/paketleme" className={BTN_SECONDARY}>
+            <AuthDownloadLink href="/api/manufacturer/reports/paketleme" className={BTN_SECONDARY}>
               <Download className="h-3.5 w-3.5" />Paketleme CSV
-            </a>
+            </AuthDownloadLink>
             <button type="button" onClick={() => setOpenPkg(true)} className={BTN_PRIMARY}>
               <Plus className="h-3.5 w-3.5" />Yeni Paketleme Planı
             </button>

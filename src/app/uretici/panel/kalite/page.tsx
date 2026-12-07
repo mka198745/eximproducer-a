@@ -16,6 +16,8 @@ import {
   ToastBanner,
 } from "@/components/ui/PortalPrimitives";
 import { formatNumber } from "@/lib/manufacturer-db/adapter";
+import { authFetch } from "@/lib/client-auth";
+import { AuthDownloadLink } from "@/components/ui/AuthDownloadLink";
 
 interface QcItem {
   id: string;
@@ -104,7 +106,7 @@ export default function KalitePage() {
 
   async function load() {
     setLoading(true);
-    const res = await fetch("/api/manufacturer/quality");
+    const res = await authFetch("/api/manufacturer/quality");
     if (res.ok) {
       const d = await res.json();
       setInspections(d.inspections || []);
@@ -126,7 +128,7 @@ export default function KalitePage() {
 
   async function submitQc(e: React.FormEvent) {
     e.preventDefault();
-    const res = await fetch("/api/manufacturer/quality", {
+    const res = await authFetch("/api/manufacturer/quality", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ type: "inspection", ...qcForm }),
@@ -143,7 +145,7 @@ export default function KalitePage() {
 
   async function submitNcr(e: React.FormEvent) {
     e.preventDefault();
-    const res = await fetch("/api/manufacturer/quality", {
+    const res = await authFetch("/api/manufacturer/quality", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ type: "ncr", ...ncrForm }),
@@ -159,7 +161,7 @@ export default function KalitePage() {
   }
 
   async function updateNcrStatus(id: string, status: string) {
-    const res = await fetch("/api/manufacturer/quality", {
+    const res = await authFetch("/api/manufacturer/quality", {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ id, status }),
@@ -183,9 +185,9 @@ export default function KalitePage() {
         subtitle="Yalnızca üreticinin kendi iç kalite kontrolleri ve CAPA takibi (3. parti gözetim firması denetimleri ayrı Inspection Portalı kapsamındadır)"
         actions={
           <>
-            <a href="/api/manufacturer/reports/kalite" className={BTN_SECONDARY}>
+            <AuthDownloadLink href="/api/manufacturer/reports/kalite" className={BTN_SECONDARY}>
               <Download className="h-3.5 w-3.5" />Kalite CSV
-            </a>
+            </AuthDownloadLink>
             <button type="button" onClick={() => setOpenNcr(true)} className="inline-flex items-center gap-1.5 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs font-semibold text-red-700 hover:bg-red-100 cursor-pointer">
               <ShieldAlert className="h-3.5 w-3.5" />Yeni NCR Aç
             </button>

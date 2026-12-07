@@ -12,6 +12,7 @@ import {
   StatusBadge,
   ToastBanner,
 } from "@/components/ui/PortalPrimitives";
+import { authFetch } from "@/lib/client-auth";
 
 interface ProfilePayload {
   organization: { id: string; code: string; status: string };
@@ -55,7 +56,7 @@ export default function FirmaProfilPage() {
   const [form, setForm] = useState<Record<string, string>>({});
 
   async function load() {
-    const res = await fetch("/api/manufacturer/profile");
+    const res = await authFetch("/api/manufacturer/profile");
     if (res.ok) {
       const json: ProfilePayload = await res.json();
       setData(json);
@@ -95,7 +96,7 @@ export default function FirmaProfilPage() {
     e.preventDefault();
     setSaving(true);
     setToast(null);
-    const res = await fetch("/api/manufacturer/profile", {
+    const res = await authFetch("/api/manufacturer/profile", {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({

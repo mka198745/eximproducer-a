@@ -45,6 +45,7 @@ import {
   ToastBanner,
 } from "@/components/ui/PortalPrimitives";
 import { formatCurrency, formatNumber } from "@/lib/manufacturer-db/adapter";
+import { authFetch } from "@/lib/client-auth";
 
 interface DashboardData {
   organization: { code: string; legalName: string; tradeBrand: string; status: string };
@@ -125,7 +126,7 @@ export default function GenelBakisPage() {
   async function load() {
     setLoading(true);
     try {
-      const res = await fetch("/api/manufacturer/dashboard");
+      const res = await authFetch("/api/manufacturer/dashboard");
       if (res.ok) setData(await res.json());
     } finally {
       setLoading(false);
@@ -139,7 +140,7 @@ export default function GenelBakisPage() {
   async function runRuleEngine() {
     setRunningRules(true);
     try {
-      const res = await fetch("/api/manufacturer/intelligence", {
+      const res = await authFetch("/api/manufacturer/intelligence", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ action: "run_rules" }),
@@ -164,7 +165,7 @@ export default function GenelBakisPage() {
   }
 
   async function completeTask(id: string) {
-    const res = await fetch("/api/manufacturer/tasks", {
+    const res = await authFetch("/api/manufacturer/tasks", {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ id, status: "tamamlandi" }),

@@ -1,26 +1,12 @@
 import crypto from "crypto";
 import { SENSITIVE_FORBIDDEN_FIELDS } from "./rbac";
 
-const SCRYPT_KEYLEN = 64;
+// Password primitives live in @/lib/password (scrypt + timingSafeEqual).
+// Re-exported here for backwards-compatible imports across the codebase.
+export { hashPassword, verifyPassword, needsRehash } from "@/lib/password";
 
 export function generateId(prefix: string): string {
   return `${prefix}_${crypto.randomBytes(10).toString("hex")}`;
-}
-
-export function hashPassword(password: string): string {
-  const salt = crypto.randomBytes(16).toString("hex");
-  const derived = crypto.scryptSync(password, salt, SCRYPT_KEYLEN).toString("hex");
-  return `scrypt:${salt}:${derived}`;
-}
-
-export function verifyPassword(password: string, storedHash: string): boolean {
-  const parts = storedHash.split(":");
-  if (parts.length !== 3 || parts[0] !== "scrypt") return false;
-  const [, salt, hexKey] = parts;
-  const derived = crypto.scryptSync(password, salt, SCRYPT_KEYLEN);
-  const storedBuf = Buffer.from(hexKey, "hex");
-  if (derived.length !== storedBuf.length) return false;
-  return crypto.timingSafeEqual(derived, storedBuf);
 }
 
 export function generateSessionToken(): string {

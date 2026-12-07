@@ -7,9 +7,11 @@ import {
   attachSessionCookie,
   createUserSession,
   getClientIp,
+  sessionCookieOptions,
   writeAuditLog,
 } from "@/lib/auth/session";
-import { checkRateLimit, verifyPassword } from "@/lib/security/crypto";
+import { checkRateLimit } from "@/lib/security/crypto";
+import { fakeVerifyPassword, hashPassword, needsRehash, verifyPassword } from "@/lib/password";
 
 const loginSchema = z.object({
   email: z.string().trim().email("Geçerli bir e-posta adresi girin."),
@@ -44,21 +46,46 @@ export async function POST(req: NextRequest) {
   const email = parsed.data.email.toLowerCase();
   const [user] = await db.select().from(users).where(eq(users.email, email)).limit(1);
 
-  if (!user || !user.isActive) {
+  if (!user) {
+    // Dummy scrypt round: keeps timing identical for unknown e-mails.
+    fakeVerifyPassword(parsed.data.password);
     await writeAuditLog({
       userEmail: email,
       action: "LOGIN_FAILED",
       entityType: "auth",
       ipAddress: ip,
-      details: { reason: "unknown_or_inactive" },
+      details: { reason: "unknown_user" },
       severity: "security",
     });
-    return NextResponse.json({ error: "E-posta veya parola hatalı." }, { status: 401 });
+    return NextResponse.json(
+      { error: "E-posta veya parola hatalı.", code: "INVALID_CREDENTIALS" },
+      { status: 401 }
+    );
+  }
+
+  if (!user.isActive) {
+    fakeVerifyPassword(parsed.data.password);
+    await writeAuditLog({
+      userEmail: email,
+      action: "LOGIN_FAILED",
+      entityType: "auth",
+      ipAddress: ip,
+      details: { reason: "inactive_user" },
+      severity: "security",
+    });
+    return NextResponse.json(
+      { error: "Hesabınız devre dışı bırakılmış. Lütfen yöneticinizle iletişime geçin.", code: "ACCOUNT_DISABLED" },
+      { status: 403 }
+    );
   }
 
   if (user.lockedUntil && user.lockedUntil > new Date()) {
     return NextResponse.json(
-      { error: "Çok fazla hatalı deneme nedeniyle hesabınız geçici olarak kilitlendi." },
+      {
+        error: "Çok fazla hatalı deneme nedeniyle hesabınız geçici olarak kilitlendi.",
+        code: "ACCOUNT_LOCKED",
+        lockedUntil: user.lockedUntil,
+      },
       { status: 423 }
     );
   }
@@ -81,7 +108,10 @@ export async function POST(req: NextRequest) {
       details: { failedCount: nextCount },
       severity: "security",
     });
-    return NextResponse.json({ error: "E-posta veya parola hatalı." }, { status: 401 });
+    return NextResponse.json(
+      { error: "E-posta veya parola hatalı.", code: "INVALID_CREDENTIALS" },
+      { status: 401 }
+    );
   }
 
   const [membership] = await db
@@ -105,7 +135,15 @@ export async function POST(req: NextRequest) {
 
   await db
     .update(users)
-    .set({ failedLoginCount: 0, lockedUntil: null, lastLoginAt: new Date() })
+    .set({
+      failedLoginCount: 0,
+      lockedUntil: null,
+      lastLoginAt: new Date(),
+      // Transparent upgrade of legacy `scrypt:salt:hash` rows.
+      ...(needsRehash(user.passwordHash)
+        ? { passwordHash: hashPassword(parsed.data.password) }
+        : {}),
+    })
     .where(eq(users.id, user.id));
 
   const { token, expiresAt } = await createUserSession({
@@ -128,6 +166,10 @@ export async function POST(req: NextRequest) {
 
   const res = NextResponse.json({
     ok: true,
+    // Raw token for the header fallback chain (localStorage -> Bearer header).
+    // The cookie is still the primary carrier; the DB only stores its sha256.
+    token,
+    expiresAt: expiresAt.toISOString(),
     user: {
       id: user.id,
       email: user.email,
@@ -138,5 +180,8 @@ export async function POST(req: NextRequest) {
     },
   });
   attachSessionCookie(res, token, expiresAt, req);
+  res.headers.set("Cache-Control", "no-store");
+  res.headers.set("X-Auth-Source", "cookie+token");
+  res.headers.set("X-Session-Cookie-Mode", JSON.stringify(sessionCookieOptions(req)));
   return res;
 }

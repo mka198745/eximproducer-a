@@ -13,6 +13,7 @@ import {
   UserCheck,
 } from "lucide-react";
 import { BrandMark } from "@/components/ui/BrandMark";
+import { requestHandoffUrl, saveSessionToken } from "@/lib/client-auth";
 
 const DEMO_ACCOUNTS = [
   {
@@ -59,6 +60,16 @@ export function LoginView() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  // Shows the reason a handoff/claim round-trip failed (?hata=oturum).
+  React.useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("hata") === "oturum") {
+      setError(
+        "Oturum doğrulanamadı. Tarayıcınız üçüncü taraf çerezleri engelliyor olabilir; lütfen tekrar giriş yapın."
+      );
+    }
+  }, []);
+
   async function doLogin(targetEmail: string, targetPassword: string) {
     setError(null);
     setLoading(true);
@@ -67,12 +78,28 @@ export function LoginView() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ email: targetEmail, password: targetPassword }),
+        credentials: "include",
+        cache: "no-store",
       });
       const data = await res.json();
       if (!res.ok) {
         setError(data.error || "Giriş başarısız.");
         return;
       }
+
+      // Header fallback (cookie-blocked iframes / Safari).
+      if (typeof data.token === "string") saveSessionToken(data.token);
+
+      // Cookie was set by the response; make sure it really lands by hopping
+      // through a top-level claim navigation when the environment is iframed.
+      if (window.top !== window.self) {
+        const handoffUrl = await requestHandoffUrl("/uretici/panel/genel-bakis");
+        if (handoffUrl) {
+          window.location.assign(handoffUrl);
+          return;
+        }
+      }
+
       router.push("/uretici/panel/genel-bakis");
       router.refresh();
     } catch {

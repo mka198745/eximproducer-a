@@ -15,6 +15,8 @@ import {
   ToastBanner,
 } from "@/components/ui/PortalPrimitives";
 import { formatCurrency } from "@/lib/manufacturer-db/adapter";
+import { authFetch } from "@/lib/client-auth";
+import { AuthDownloadLink } from "@/components/ui/AuthDownloadLink";
 
 interface QuoteItem {
   id: string;
@@ -63,7 +65,7 @@ export default function TekliflerPage() {
 
   async function load() {
     setLoading(true);
-    const res = await fetch("/api/manufacturer/quotes");
+    const res = await authFetch("/api/manufacturer/quotes");
     if (res.ok) {
       const d = await res.json();
       setQuotes(d.quotes || []);
@@ -78,7 +80,7 @@ export default function TekliflerPage() {
   async function submitRevision(e: React.FormEvent) {
     e.preventDefault();
     if (!revTarget) return;
-    const res = await fetch("/api/manufacturer/quotes", {
+    const res = await authFetch("/api/manufacturer/quotes", {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -110,9 +112,9 @@ export default function TekliflerPage() {
         title="Tekliflerim"
         subtitle="Yalnızca firmanızın EXIMERA'ya sunduğu versiyonlu teklifler (diğer üreticilerin teklifleri kesinlikle görünmez)"
         actions={
-          <a href="/api/manufacturer/reports/teklifler" className={BTN_SECONDARY}>
+          <AuthDownloadLink href="/api/manufacturer/reports/teklifler" className={BTN_SECONDARY}>
             <Download className="h-3.5 w-3.5" />CSV Dışa Aktar
-          </a>
+          </AuthDownloadLink>
         }
       />
 

@@ -16,6 +16,8 @@ import {
 } from "@/components/ui/PortalPrimitives";
 import { formatDateTr, formatNumber } from "@/lib/manufacturer-db/adapter";
 import { PRODUCTION_STAGES } from "@/lib/security/rbac";
+import { authFetch } from "@/lib/client-auth";
+import { AuthDownloadLink } from "@/components/ui/AuthDownloadLink";
 
 interface PoItem {
   id: string;
@@ -94,7 +96,7 @@ export default function UretimPage() {
 
   async function load() {
     setLoading(true);
-    const res = await fetch("/api/manufacturer/production");
+    const res = await authFetch("/api/manufacturer/production");
     if (res.ok) {
       const d = await res.json();
       setOrders(d.orders || []);
@@ -126,7 +128,7 @@ export default function UretimPage() {
 
   async function submitWip(e: React.FormEvent) {
     e.preventDefault();
-    const res = await fetch("/api/manufacturer/production", {
+    const res = await authFetch("/api/manufacturer/production", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -148,7 +150,7 @@ export default function UretimPage() {
 
   async function submitDelay(e: React.FormEvent) {
     e.preventDefault();
-    const res = await fetch("/api/manufacturer/production", {
+    const res = await authFetch("/api/manufacturer/production", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ type: "delay", ...delayForm }),
@@ -178,9 +180,9 @@ export default function UretimPage() {
         subtitle="12 aşamalı üretim takibi, hat bazlı takvim ve silinemeyen tarihçeli gecikme yönetimi"
         actions={
           <>
-            <a href="/api/manufacturer/reports/uretim" className={BTN_SECONDARY}>
+            <AuthDownloadLink href="/api/manufacturer/reports/uretim" className={BTN_SECONDARY}>
               <Download className="h-3.5 w-3.5" />WIP CSV
-            </a>
+            </AuthDownloadLink>
             <button type="button" onClick={() => setOpenDelay(true)} className="inline-flex items-center gap-1.5 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs font-semibold text-red-700 hover:bg-red-100 cursor-pointer">
               <AlertTriangle className="h-3.5 w-3.5" />Gecikme Bildir
             </button>
@@ -364,9 +366,9 @@ export default function UretimPage() {
           title="Üretim Gecikme Kayıtları (Kalıcı Tarihçe)"
           subtitle="Politika gereği gecikme kayıtları silinmez; alternatif üretim planı ve EXIMERA bildirim durumu saklanır."
           headerRight={
-            <a href="/api/manufacturer/reports/gecikmeler" className={BTN_SECONDARY}>
+            <AuthDownloadLink href="/api/manufacturer/reports/gecikmeler" className={BTN_SECONDARY}>
               <Download className="h-3.5 w-3.5" />CSV
-            </a>
+            </AuthDownloadLink>
           }
           noPad
         >

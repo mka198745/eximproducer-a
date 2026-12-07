@@ -28,6 +28,7 @@ import {
   ToastBanner,
 } from "@/components/ui/PortalPrimitives";
 import { formatDateTr } from "@/lib/manufacturer-db/adapter";
+import { authFetch } from "@/lib/client-auth";
 
 interface AgentDef {
   id: string;
@@ -112,7 +113,7 @@ export default function AiStudioPage() {
 
   async function load() {
     setLoading(true);
-    const res = await fetch("/api/manufacturer/intelligence");
+    const res = await authFetch("/api/manufacturer/intelligence");
     if (res.ok) {
       const d = await res.json();
       setAgents(d.agents || []);
@@ -142,7 +143,7 @@ export default function AiStudioPage() {
     setSending(true);
     setChat((p) => [...p, { id: `u_${Date.now()}`, role: "user", agentCode: selectedAgent, content: trimmed }]);
     try {
-      const res = await fetch("/api/manufacturer/intelligence", {
+      const res = await authFetch("/api/manufacturer/intelligence", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ prompt: trimmed, agentCode: selectedAgent }),
@@ -164,7 +165,7 @@ export default function AiStudioPage() {
   }
 
   async function runRulesNow() {
-    const res = await fetch("/api/manufacturer/intelligence", {
+    const res = await authFetch("/api/manufacturer/intelligence", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ action: "run_rules" }),
@@ -178,7 +179,7 @@ export default function AiStudioPage() {
   }
 
   async function toggleRule(id: string, isActive: boolean) {
-    const res = await fetch("/api/manufacturer/intelligence", {
+    const res = await authFetch("/api/manufacturer/intelligence", {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ type: "toggle_rule", id, isActive }),
@@ -194,7 +195,7 @@ export default function AiStudioPage() {
 
   async function createRule(e: React.FormEvent) {
     e.preventDefault();
-    const res = await fetch("/api/manufacturer/intelligence", {
+    const res = await authFetch("/api/manufacturer/intelligence", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ action: "create_rule", ...ruleForm }),
@@ -210,7 +211,7 @@ export default function AiStudioPage() {
   }
 
   async function decideApproval(id: string, decision: "onaylandi" | "reddedildi") {
-    const res = await fetch("/api/manufacturer/intelligence", {
+    const res = await authFetch("/api/manufacturer/intelligence", {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ type: "decide_approval", id, decision }),

@@ -38,6 +38,7 @@ import type { AuthContext } from "@/lib/auth/session";
 import { BrandMark } from "@/components/ui/BrandMark";
 import { StatusBadge } from "@/components/ui/PortalPrimitives";
 import { AiAssistantDrawer } from "@/components/ai/AiAssistantDrawer";
+import { authFetch, clearSessionToken, saveSessionToken } from "@/lib/client-auth";
 
 interface NavItem {
   label: string;
@@ -118,8 +119,17 @@ export function PortalShell({
     return visibleNav.filter((item) => item.label.toLocaleLowerCase("tr-TR").includes(q)).slice(0, 6);
   }, [searchQuery, visibleNav]);
 
+  // Handoff round-trip lands here with #exm_token=<token>: persist it for the
+  // header fallback chain, then scrub it from the address bar.
   useEffect(() => {
-    fetch("/api/manufacturer/notifications")
+    const match = /(?:^#|&)exm_token=([^&]+)/.exec(window.location.hash || "");
+    if (!match) return;
+    saveSessionToken(decodeURIComponent(match[1]));
+    window.history.replaceState(null, "", window.location.pathname + window.location.search);
+  }, []);
+
+  useEffect(() => {
+    authFetch("/api/manufacturer/notifications")
       .then((r) => (r.ok ? r.json() : null))
       .then((d) => {
         if (d && typeof d.unreadCount === "number") setUnreadCount(d.unreadCount);
@@ -128,7 +138,11 @@ export function PortalShell({
   }, [pathname]);
 
   async function handleLogout() {
-    await fetch("/api/manufacturer/auth/logout", { method: "POST" });
+    try {
+      await authFetch("/api/manufacturer/auth/logout", { method: "POST" });
+    } finally {
+      clearSessionToken();
+    }
     router.push("/uretici/giris");
     router.refresh();
   }

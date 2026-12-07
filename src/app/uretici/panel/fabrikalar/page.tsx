@@ -15,6 +15,7 @@ import {
   ToastBanner,
 } from "@/components/ui/PortalPrimitives";
 import { formatNumber } from "@/lib/manufacturer-db/adapter";
+import { authFetch } from "@/lib/client-auth";
 
 interface FactoryItem {
   id: string;
@@ -88,7 +89,7 @@ export default function FabrikalarPage() {
 
   async function load() {
     setLoading(true);
-    const res = await fetch("/api/manufacturer/factories");
+    const res = await authFetch("/api/manufacturer/factories");
     if (res.ok) {
       const d = await res.json();
       setFactories(d.factories || []);
@@ -107,7 +108,7 @@ export default function FabrikalarPage() {
 
   async function createFactory(e: React.FormEvent) {
     e.preventDefault();
-    const res = await fetch("/api/manufacturer/factories", {
+    const res = await authFetch("/api/manufacturer/factories", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -128,7 +129,7 @@ export default function FabrikalarPage() {
 
   async function createLine(e: React.FormEvent) {
     e.preventDefault();
-    const res = await fetch("/api/manufacturer/factories", {
+    const res = await authFetch("/api/manufacturer/factories", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ type: "line", ...lineForm }),

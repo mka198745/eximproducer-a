@@ -16,6 +16,8 @@ import {
   ToastBanner,
 } from "@/components/ui/PortalPrimitives";
 import { formatCurrency } from "@/lib/manufacturer-db/adapter";
+import { authFetch } from "@/lib/client-auth";
+import { AuthDownloadLink } from "@/components/ui/AuthDownloadLink";
 
 interface Milestone {
   id: string;
@@ -73,7 +75,7 @@ export default function FinansPage() {
 
   async function load() {
     setLoading(true);
-    const res = await fetch("/api/manufacturer/finance");
+    const res = await authFetch("/api/manufacturer/finance");
     if (res.status === 403) {
       const d = await res.json();
       setForbidden(d.error || "Finans modülüne erişim yetkiniz bulunmamaktadır.");
@@ -100,7 +102,7 @@ export default function FinansPage() {
 
   async function submitInvoice(e: React.FormEvent) {
     e.preventDefault();
-    const res = await fetch("/api/manufacturer/finance", {
+    const res = await authFetch("/api/manufacturer/finance", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ type: "invoice", ...invForm, amount: Number(invForm.amount) }),
@@ -117,7 +119,7 @@ export default function FinansPage() {
   }
 
   async function requestPayment(invoiceId: string) {
-    const res = await fetch("/api/manufacturer/finance", {
+    const res = await authFetch("/api/manufacturer/finance", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -160,9 +162,9 @@ export default function FinansPage() {
         subtitle="Yalnızca EXIMERA SUPPLY CHAIN A.Ş. ile ticari ilişkinize ait dinamik hakediş ve ödeme kayıtları"
         actions={
           <>
-            <a href="/api/manufacturer/reports/hakedis" className={BTN_SECONDARY}>
+            <AuthDownloadLink href="/api/manufacturer/reports/hakedis" className={BTN_SECONDARY}>
               <Download className="h-3.5 w-3.5" />Hakediş CSV
-            </a>
+            </AuthDownloadLink>
             <button type="button" onClick={() => setOpenInv(true)} className={BTN_PRIMARY}>
               <Plus className="h-3.5 w-3.5" />Fatura Yükle / Kaydet
             </button>

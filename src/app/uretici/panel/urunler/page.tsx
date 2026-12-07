@@ -14,6 +14,8 @@ import {
   ToastBanner,
 } from "@/components/ui/PortalPrimitives";
 import { formatNumber } from "@/lib/manufacturer-db/adapter";
+import { authFetch } from "@/lib/client-auth";
+import { AuthDownloadLink } from "@/components/ui/AuthDownloadLink";
 
 interface ProductItem {
   id: string;
@@ -81,7 +83,7 @@ export default function UrunlerPage() {
 
   async function load() {
     setLoading(true);
-    const res = await fetch("/api/manufacturer/products");
+    const res = await authFetch("/api/manufacturer/products");
     if (res.ok) {
       const d = await res.json();
       setProducts(d.products || []);
@@ -131,7 +133,7 @@ export default function UrunlerPage() {
       specifications,
     };
 
-    const res = await fetch("/api/manufacturer/products", {
+    const res = await authFetch("/api/manufacturer/products", {
       method: editing ? "PATCH" : "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(payload),
@@ -191,10 +193,10 @@ export default function UrunlerPage() {
         subtitle="HS/GTİP kodları, teknik spesifikasyonlar, MOQ ve versiyon korumalı ürün kartları (aktif sipariş spesifikasyonları geriye dönük değişmez)"
         actions={
           <>
-            <a href="/api/manufacturer/reports/urunler" className={BTN_SECONDARY}>
+            <AuthDownloadLink href="/api/manufacturer/reports/urunler" className={BTN_SECONDARY}>
               <Download className="h-3.5 w-3.5" />
               CSV Dışa Aktar
-            </a>
+            </AuthDownloadLink>
             <button
               type="button"
               onClick={() => {

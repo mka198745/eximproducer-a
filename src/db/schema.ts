@@ -192,6 +192,26 @@ export const userSessions = pgTable(
   ]
 );
 
+// One-shot handoff/claim nonces (120s TTL). Lets a browser that blocks
+// third-party cookies (iframe previews) exchange a session for a `?kt=` token
+// that the claim endpoint converts into a partitioned session cookie.
+export const manufacturerAuthNonces = pgTable(
+  "manufacturer_auth_nonces",
+  {
+    id: text("id").primaryKey(),
+    nonceHash: text("nonce_hash").notNull().unique(),
+    sessionId: text("session_id")
+      .notNull()
+      .references(() => userSessions.id, { onDelete: "cascade" }),
+    userId: text("user_id").notNull(),
+    organizationId: text("organization_id").notNull(),
+    expiresAt: timestamp("expires_at").notNull(),
+    consumedAt: timestamp("consumed_at"),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+  },
+  (t) => [index("idx_mfg_auth_nonces_hash").on(t.nonceHash)]
+);
+
 export const invitations = pgTable(
   "invitations",
   {

@@ -16,6 +16,8 @@ import {
   ToastBanner,
 } from "@/components/ui/PortalPrimitives";
 import { formatCurrency, formatNumber } from "@/lib/manufacturer-db/adapter";
+import { authFetch } from "@/lib/client-auth";
+import { AuthDownloadLink } from "@/components/ui/AuthDownloadLink";
 
 interface RfqItem {
   id: string;
@@ -64,7 +66,7 @@ export default function RfqPage() {
 
   async function load() {
     setLoading(true);
-    const res = await fetch("/api/manufacturer/rfq");
+    const res = await authFetch("/api/manufacturer/rfq");
     if (res.ok) {
       const d = await res.json();
       setRfqs(d.rfqs || []);
@@ -79,7 +81,7 @@ export default function RfqPage() {
   async function submitQuote(e: React.FormEvent) {
     e.preventDefault();
     if (!quoteTarget) return;
-    const res = await fetch("/api/manufacturer/quotes", {
+    const res = await authFetch("/api/manufacturer/quotes", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -122,9 +124,9 @@ export default function RfqPage() {
         subtitle="Yalnızca EXIMERA tarafından onaylanıp firmanıza özel atanan kapalı devre fiyat teklifi talepleri"
         actions={
           <>
-            <a href="/api/manufacturer/reports/rfq" className={BTN_SECONDARY}>
+            <AuthDownloadLink href="/api/manufacturer/reports/rfq" className={BTN_SECONDARY}>
               <Download className="h-3.5 w-3.5" />CSV Rapor
-            </a>
+            </AuthDownloadLink>
             <Link href="/uretici/panel/teklifler" className={BTN_PRIMARY}>
               Tekliflerime Git
             </Link>
