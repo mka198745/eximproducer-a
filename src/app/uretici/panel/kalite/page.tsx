@@ -198,7 +198,7 @@ export default function KalitePage() {
         }
       />
 
-      <div className="mb-5 grid grid-cols-2 gap-3.5 lg:grid-cols-4">
+      <div className="mb-5 grid grid-cols-2 gap-3.5 md:grid-cols-4">
         <KpiCard label="Toplam Kontrol" value={summary.totalInspections} icon={<ShieldCheck className="h-4 w-4" />} tone="blue" />
         <KpiCard label="Genel Kabul Oranı" value={summary.passRatePct !== null ? `%${summary.passRatePct}` : "—"} subtext="Miktar bazlı AQL" tone="green" />
         <KpiCard label="Açık NCR" value={summary.openNcrs} icon={<ShieldAlert className="h-4 w-4" />} tone={summary.openNcrs > 0 ? "red" : "green"} />

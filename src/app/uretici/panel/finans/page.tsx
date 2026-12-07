@@ -177,7 +177,7 @@ export default function FinansPage() {
         <span>{notice}</span>
       </div>
 
-      <div className="mb-5 grid grid-cols-2 gap-3.5 lg:grid-cols-4">
+      <div className="mb-5 grid grid-cols-2 gap-3.5 md:grid-cols-4">
         <KpiCard label="Toplam Sözleşme" value={formatCurrency(summary.totalContract)} icon={<Wallet className="h-4 w-4" />} tone="navy" />
         <KpiCard label="Toplam Faturalanan" value={formatCurrency(summary.totalInvoiced)} tone="blue" />
         <KpiCard label="Ödenen Tutar" value={formatCurrency(summary.totalPaid)} tone="green" />

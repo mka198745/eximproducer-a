@@ -227,8 +227,8 @@ export default function GorevlerPage() {
             <ShieldCheck className="h-4 w-4 text-[#00A86B] shrink-0" />
             Tüm iletişim yalnızca <strong>EXIMERA operasyon birimleri</strong> ile yürütülür ve kayıt altına alınır. Nihai alıcıyla doğrudan mesajlaşma kanalı yoktur.
           </div>
-          <div className="grid gap-4 lg:grid-cols-12">
-            <div className="lg:col-span-4 space-y-2">
+          <div className="grid gap-4 md:grid-cols-12">
+            <div className="md:col-span-4 space-y-2">
               {convs.map((c) => (
                 <button
                   key={c.id}
@@ -248,7 +248,7 @@ export default function GorevlerPage() {
               ))}
             </div>
 
-            <Card className="lg:col-span-8" title={activeConv?.subject || "Yazışma Seçin"} subtitle={activeConv?.eximeraCounterpart}>
+            <Card className="md:col-span-8" title={activeConv?.subject || "Yazışma Seçin"} subtitle={activeConv?.eximeraCounterpart}>
               {activeConv ? (
                 <div className="flex flex-col gap-3">
                   <div className="max-h-[360px] overflow-y-auto exm-scroll space-y-3 pr-1">

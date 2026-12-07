@@ -270,9 +270,9 @@ export default function AiStudioPage() {
       </div>
 
       {tab === "asistan" && (
-        <div className="grid gap-5 lg:grid-cols-12">
+        <div className="grid gap-5 md:grid-cols-12">
           {/* Left: Agent Registry */}
-          <div className="lg:col-span-3 space-y-2">
+          <div className="md:col-span-3 space-y-2">
             <div className="text-[11px] font-bold uppercase tracking-wider text-[#526071] px-1">Ajan Kayıt Defteri</div>
             {agents.map((ag) => (
               <button
@@ -293,7 +293,7 @@ export default function AiStudioPage() {
 
           {/* Center: Chat Workspace */}
           <Card
-            className="lg:col-span-6 flex flex-col"
+            className="md:col-span-6 flex flex-col"
             title={activeAgentObj?.nameTr || "EXIMERA AI"}
             subtitle={activeAgentObj?.descriptionTr}
           >
@@ -369,7 +369,7 @@ export default function AiStudioPage() {
           </Card>
 
           {/* Right: Explainability Panel */}
-          <Card className="lg:col-span-3" title="Karar Açıklanabilirliği" subtitle="Son seçili AI yanıtının denetlenebilir izi">
+          <Card className="md:col-span-3" title="Karar Açıklanabilirliği" subtitle="Son seçili AI yanıtının denetlenebilir izi">
             {lastExplain ? (
               <div className="space-y-3 text-xs">
                 <div className="rounded-lg bg-[#0B1F3A] p-3 text-white flex items-center justify-between">

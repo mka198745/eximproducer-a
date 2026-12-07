@@ -170,7 +170,7 @@ export default function DenetimPage() {
 
       {activeAudit ? (
         <>
-          <div className="mb-5 grid grid-cols-2 gap-3.5 lg:grid-cols-4">
+          <div className="mb-5 grid grid-cols-2 gap-3.5 md:grid-cols-4">
             <KpiCard label="Üretici Ön Beyan Puanı" value={`${activeAudit.selfScore100} / 100`} subtext="25 kriter × 0-5 ölçek" icon={<ClipboardCheck className="h-4 w-4" />} tone="blue" />
             <KpiCard label="EXIMERA Denetçi Puanı" value={activeAudit.auditorScore100 > 0 ? `${activeAudit.auditorScore100} / 100` : "Bekleniyor"} subtext={activeAudit.auditorName || "Atanmadı"} tone="green" />
             <KpiCard label="Açık Bulgu / CAPA" value={openCapaCount} subtext="Düzeltici faaliyet bekleyen" tone={openCapaCount > 0 ? "amber" : "green"} />

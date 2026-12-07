@@ -255,7 +255,7 @@ export default function PaketlemePage() {
       </div>
 
       {tab === "paketleme" && (
-        <div className="grid gap-5 lg:grid-cols-2">
+        <div className="grid gap-5 md:grid-cols-2">
           {plans.map((p) => (
             <Card key={p.id}>
               <div className="flex items-start justify-between gap-2">
@@ -338,8 +338,8 @@ export default function PaketlemePage() {
             const ed = sealEdits[lp.id] || { containerNo: lp.containerNo, sealNo: lp.sealNo };
             return (
               <Card key={lp.id} title={`${lp.poNumber} — Fabrika Yükleme Hazırlığı`} subtitle={`Hazır Tarihi: ${lp.readyDate} · ${lp.loadingAddress}`} headerRight={<StatusBadge status={lp.status} />}>
-                <div className="grid gap-5 lg:grid-cols-12">
-                  <div className="lg:col-span-6 space-y-2">
+                <div className="grid gap-5 md:grid-cols-12">
+                  <div className="md:col-span-6 space-y-2">
                     <div className="text-xs font-bold text-[#0B1F3A] mb-1">Yükleme Kontrol Listesi</div>
                     {lp.checklist.map((item, idx) => (
                       <label key={idx} className="flex items-center gap-2.5 rounded-lg border border-slate-100 bg-[#F5F7FA] px-3 py-2 text-xs cursor-pointer">
@@ -355,7 +355,7 @@ export default function PaketlemePage() {
                       </label>
                     ))}
                   </div>
-                  <div className="lg:col-span-6 space-y-3 text-xs">
+                  <div className="md:col-span-6 space-y-3 text-xs">
                     <div className="grid grid-cols-2 gap-2.5">
                       <div className="rounded-lg bg-[#F5F7FA] p-2.5"><div className="text-[10px] text-[#526071]">Koli / Palet</div><div className="font-bold tabular-nums">{lp.cartonCount} koli · {lp.palletCount} palet</div></div>
                       <div className="rounded-lg bg-[#F5F7FA] p-2.5"><div className="text-[10px] text-[#526071]">Net / Brüt (kg)</div><div className="font-bold tabular-nums">{formatNumber(lp.netWeightKg)} / {formatNumber(lp.grossWeightKg)}</div></div>

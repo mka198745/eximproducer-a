@@ -166,7 +166,7 @@ export function PortalShell({
         <button
           type="button"
           onClick={() => setMobileOpen(false)}
-          className="rounded-lg p-1.5 text-[#BFC5CE] hover:bg-white/10 lg:hidden"
+          className="rounded-lg p-1.5 text-[#BFC5CE] hover:bg-white/10 md:hidden"
           aria-label="Menüyü Kapat"
         >
           <X className="h-5 w-5" />
@@ -259,13 +259,13 @@ export function PortalShell({
   return (
     <div className="flex min-h-screen bg-[#F5F7FA]">
       {/* Fixed Desktop Sidebar */}
-      <aside className="no-print hidden lg:fixed lg:inset-y-0 lg:left-0 lg:z-30 lg:block lg:w-[258px]">
+      <aside className="no-print hidden md:fixed md:inset-y-0 md:left-0 md:z-30 md:block md:w-[258px]">
         {sidebarContent}
       </aside>
 
       {/* Mobile Drawer */}
       {mobileOpen && (
-        <div className="no-print fixed inset-0 z-50 flex lg:hidden">
+        <div className="no-print fixed inset-0 z-50 flex md:hidden">
           <div
             className="fixed inset-0 bg-[#0B1F3A]/60 backdrop-blur-[1px]"
             onClick={() => setMobileOpen(false)}
@@ -275,14 +275,14 @@ export function PortalShell({
       )}
 
       {/* Main Column */}
-      <div className="flex flex-1 flex-col lg:pl-[258px] min-w-0">
+      <div className="flex flex-1 flex-col md:pl-[258px] min-w-0">
         {/* Sticky Top Header */}
-        <header className="no-print sticky top-0 z-20 flex h-16 shrink-0 items-center justify-between gap-3 border-b border-slate-200/90 bg-white/95 px-4 lg:px-6 backdrop-blur-xs">
+        <header className="no-print sticky top-0 z-20 flex h-16 shrink-0 items-center justify-between gap-3 border-b border-slate-200/90 bg-white/95 px-4 md:px-6 backdrop-blur-xs">
           <div className="flex items-center gap-3 min-w-0 flex-1">
             <button
               type="button"
               onClick={() => setMobileOpen(true)}
-              className="rounded-lg border border-slate-200 p-2 text-[#0B1F3A] hover:bg-slate-50 lg:hidden"
+              className="rounded-lg border border-slate-200 p-2 text-[#0B1F3A] hover:bg-slate-50 md:hidden"
               aria-label="Menüyü Aç"
             >
               <Menu className="h-4 w-4" />
@@ -370,7 +370,7 @@ export function PortalShell({
         </header>
 
         {/* Page Content */}
-        <main className="flex-1 p-4 lg:p-6 max-w-[1600px] w-full mx-auto">{children}</main>
+        <main className="flex-1 p-4 md:p-6 max-w-[1600px] w-full mx-auto">{children}</main>
       </div>
 
       {permSet.has("ai:use") && (

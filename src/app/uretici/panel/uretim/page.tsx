@@ -217,7 +217,7 @@ export default function UretimPage() {
 
       {tab === "wip" && (
         <div className="space-y-5">
-          <div className="grid gap-4 lg:grid-cols-2">
+          <div className="grid gap-4 md:grid-cols-2">
             {orders.map((o) => {
               const curStageObj = PRODUCTION_STAGES.find((s) => s.nameTr === o.currentStage);
               const curOrder = curStageObj?.order ?? 1;

@@ -269,7 +269,7 @@ export default function GenelBakisPage() {
       </div>
 
       {/* Secondary Compact Operational Strip (Completes all Section 21.1 KPI cards without clutter) */}
-      <div className="mb-6 grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-6">
+      <div className="mb-6 grid grid-cols-2 gap-2.5 sm:grid-cols-3 md:grid-cols-6">
         <Link href="/uretici/panel/urunler" className="flex items-center justify-between rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs hover:border-[#1F5EFF]/40 transition">
           <span className="flex items-center gap-1.5 text-[#526071]"><Package className="h-3.5 w-3.5 text-[#1F5EFF]" />Aktif Ürün</span>
           <strong className="tabular-nums text-[#0B1F3A]">{kpis.activeProducts}{kpis.suspendedProducts > 0 ? <span className="text-red-600 ml-1">({kpis.suspendedProducts} askı)</span> : ""}</strong>
@@ -297,9 +297,9 @@ export default function GenelBakisPage() {
       </div>
 
       {/* Main Analytics Row: Capacity Chart + Order WIP Progress */}
-      <div className="grid gap-5 lg:grid-cols-12 mb-5">
+      <div className="grid gap-5 md:grid-cols-12 mb-5">
         <Card
-          className="lg:col-span-6"
+          className="md:col-span-6"
           title="Üretim Hattı Kapasite Kullanımı"
           subtitle="Aylık dolu sipariş yükü ve kullanılabilir boş kapasite (Ton)"
           headerRight={
@@ -343,7 +343,7 @@ export default function GenelBakisPage() {
         </Card>
 
         <Card
-          className="lg:col-span-6"
+          className="md:col-span-6"
           title="Sipariş İlerleme (WIP) Takibi"
           subtitle="EXIMERA tarafından atanmış aktif satın alma siparişlerinin canlı durumu"
           headerRight={
@@ -390,9 +390,9 @@ export default function GenelBakisPage() {
       </div>
 
       {/* AI Early Warnings + Financial Summary (if authorized) or Upcoming Deliveries */}
-      <div className="grid gap-5 lg:grid-cols-12 mb-5">
+      <div className="grid gap-5 md:grid-cols-12 mb-5">
         <Card
-          className={data.financeSummary ? "lg:col-span-7" : "lg:col-span-12"}
+          className={data.financeSummary ? "md:col-span-7" : "md:col-span-12"}
           title="AI Erken Uyarılar & Kural Motoru"
           subtitle="Gerçek veritabanı kayıtlarından kural tabanlı olarak üretilen operasyonel riskler"
           headerRight={
@@ -435,7 +435,7 @@ export default function GenelBakisPage() {
 
         {data.financeSummary && (
           <Card
-            className="lg:col-span-5"
+            className="md:col-span-5"
             title="Finansal Özet (Yalnızca EXIMERA)"
             subtitle="Sözleşme tutarı, tahsil edilen ve bekleyen hakedişler"
             headerRight={
@@ -486,9 +486,9 @@ export default function GenelBakisPage() {
       </div>
 
       {/* Bottom Row: Open Tasks + Upcoming Deliveries + Notifications */}
-      <div className="grid gap-5 lg:grid-cols-12">
+      <div className="grid gap-5 md:grid-cols-12">
         <Card
-          className="lg:col-span-5"
+          className="md:col-span-5"
           title="Öncelikli Görevlerim"
           headerRight={
             <Link href="/uretici/panel/gorevler" className="text-xs font-semibold text-[#1F5EFF] hover:underline">
@@ -534,7 +534,7 @@ export default function GenelBakisPage() {
         </Card>
 
         <Card
-          className="lg:col-span-4"
+          className="md:col-span-4"
           title="Yaklaşan Teslimatlar"
           headerRight={<Activity className="h-4 w-4 text-slate-400" />}
         >
@@ -560,7 +560,7 @@ export default function GenelBakisPage() {
         </Card>
 
         <Card
-          className="lg:col-span-3"
+          className="md:col-span-3"
           title="Son Bildirimler"
           headerRight={<Bell className="h-4 w-4 text-slate-400" />}
         >

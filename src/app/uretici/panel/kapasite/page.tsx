@@ -120,7 +120,7 @@ export default function KapasitePage() {
         }
       />
 
-      <div className="mb-5 grid grid-cols-2 gap-3.5 lg:grid-cols-4">
+      <div className="mb-5 grid grid-cols-2 gap-3.5 md:grid-cols-4">
         <KpiCard label="Toplam Aylık Kapasite" value={`${formatNumber(summary.totalMonthlyCapacity)} Ton`} subtext={`Yıllık: ${formatNumber(summary.totalMonthlyCapacity * 12)} Ton`} icon={<Gauge className="h-4 w-4" />} tone="navy" />
         <KpiCard label="Mevcut Sipariş Yükü" value={`${formatNumber(summary.totalAllocatedCapacity)} Ton`} subtext="Aktif tahsisler" tone="blue" />
         <KpiCard label="Kullanılabilir Kapasite" value={`${formatNumber(summary.availableCapacity)} Ton`} subtext="Yeni siparişler için boş" tone="green" />

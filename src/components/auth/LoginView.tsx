@@ -110,9 +110,9 @@ export function LoginView() {
   }
 
   return (
-    <div className="min-h-screen grid lg:grid-cols-12 bg-[#F5F7FA]">
+    <div className="min-h-screen grid md:grid-cols-12 bg-[#F5F7FA]">
       {/* Left Executive Hero Panel */}
-      <div className="relative hidden lg:flex lg:col-span-7 flex-col justify-between overflow-hidden bg-[#0B1F3A] p-10 xl:p-14 text-white">
+      <div className="relative hidden md:flex md:col-span-7 flex-col justify-between overflow-hidden bg-[#0B1F3A] p-10 xl:p-14 text-white">
         <img
           src="/images/hero-factory.png"
           alt="EXIMERA Modern Endüstriyel Üretim Tesisi"
@@ -173,9 +173,9 @@ export function LoginView() {
       </div>
 
       {/* Right Sign-In Panel */}
-      <div className="lg:col-span-5 flex flex-col justify-center px-6 py-10 sm:px-12 xl:px-14">
+      <div className="md:col-span-5 flex flex-col justify-center px-6 py-10 sm:px-12 xl:px-14">
         <div className="mx-auto w-full max-w-md">
-          <div className="mb-8 lg:hidden">
+          <div className="mb-8 md:hidden">
             <BrandMark variant="light" />
           </div>
 

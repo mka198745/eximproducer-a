@@ -145,7 +145,7 @@ export default function NumunelerPage() {
         </span>
       </div>
 
-      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+      <div className="grid gap-4 md:grid-cols-3">
         {samples.map((s) => (
           <Card key={s.id}>
             <div className="flex items-start justify-between gap-2">

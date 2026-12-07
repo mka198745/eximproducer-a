@@ -169,3 +169,16 @@ Yeni uçlar:
 
 Güvenlik: `/api/*` üzerindeki yazma istekleri same-origin doğrulamasından geçer
 (`Origin` ↔ `Host`, `Sec-Fetch-Site`); imzalı EXIMERA CORE çağrıları HMAC başlığıyla muaftır.
+
+## Responsive tasarım (masaüstü / tablet / mobil)
+
+| Görünüm | Genişlik | Düzen |
+| --- | --- | --- |
+| Masaüstü | ≥ 768 px | Sabit 258 px lacivert sidebar, 12 kolonlu içerik ızgarası, 4'lü KPI şeritleri |
+| **Tablet** | **768–1279 px** | **Masaüstü ile birebir aynı** (sidebar sabit, çekmece yok, aynı ızgara ve tipografi) |
+| Mobil | < 768 px | Hamburger + çekmece menü, tek/iki kolon kartlar |
+
+Tailwind kırılımı bu nedenle `md` (48rem = 768 px) seviyesine çekildi: masaüstü kabuğu,
+sidebar, panel ızgaraları ve giriş ekranındaki 7/5 hero-form bölünmesi tablette de aynı şekilde
+görünür. 1280 px üzerindeki `xl:` ince ayarları (ör. 6'lı KPI şeridi) yalnızca çok geniş
+ekranlarda devreye girer.

@@ -170,8 +170,8 @@ export default function FirmaProfilPage() {
       </div>
 
       {tab === "profil" && (
-        <div className="grid gap-5 lg:grid-cols-12">
-          <Card className="lg:col-span-8" title="Firma Kayıt Bilgileri">
+        <div className="grid gap-5 md:grid-cols-12">
+          <Card className="md:col-span-8" title="Firma Kayıt Bilgileri">
             <form onSubmit={handleSave} className="grid gap-4 sm:grid-cols-2">
               <div className="sm:col-span-2">
                 <label className={LABEL_CLS}>Resmi Firma Unvanı</label>
@@ -270,7 +270,7 @@ export default function FirmaProfilPage() {
             </form>
           </Card>
 
-          <div className="lg:col-span-4 space-y-5">
+          <div className="md:col-span-4 space-y-5">
             <Card title="Yetkili Kişiler">
               <div className="space-y-3">
                 {data.contacts.map((c) => (
@@ -312,9 +312,9 @@ export default function FirmaProfilPage() {
       )}
 
       {tab === "onboarding" && (
-        <div className="grid gap-5 lg:grid-cols-12">
+        <div className="grid gap-5 md:grid-cols-12">
           <Card
-            className="lg:col-span-8"
+            className="md:col-span-8"
             title={`10 Aşamalı Üretici Doğrulama Süreci (${data.onboarding?.applicationNo ?? "—"})`}
             subtitle="Nihai onay EXIMERA yöneticisi tarafından verilmektedir."
             headerRight={
@@ -352,7 +352,7 @@ export default function FirmaProfilPage() {
             </div>
           </Card>
 
-          <Card className="lg:col-span-4" title="EXIMERA Değerlendirme Notu">
+          <Card className="md:col-span-4" title="EXIMERA Değerlendirme Notu">
             <div className="rounded-xl border border-[#1F5EFF]/20 bg-[#EBF2FF]/50 p-4 text-xs text-[#0B1F3A] space-y-2">
               <div className="flex items-center gap-2 font-bold">
                 <ShieldCheck className="h-4 w-4 text-[#1F5EFF]" />

@@ -166,7 +166,7 @@ export default function FabrikalarPage() {
         }
       />
 
-      <div className="grid gap-5 lg:grid-cols-2 mb-6">
+      <div className="grid gap-5 md:grid-cols-2 mb-6">
         {factories.map((f) => {
           const fLines = lines.filter((l) => l.factoryId === f.id);
           return (
